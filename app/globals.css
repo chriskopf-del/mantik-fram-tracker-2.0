@@ -210,3 +210,17 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
   border-color: rgba(110, 180, 145, 0.35);
   color: #8bc7a7;
 }
+
+
+/* Crafting calculator */
+.craft-form { display:grid; grid-template-columns:minmax(220px,2fr) minmax(130px,1fr) minmax(150px,1fr); align-items:end; }
+.craft-materials { margin-top:18px; padding:14px; border:1px solid var(--line); border-radius:8px; background:#0d1117; }
+.craft-materials .tool-row { align-items:center; }
+.craft-materials .tool-row button,.craft-material-row button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--line); border-radius:5px; background:#171d26; color:#d9bd7d; padding:8px 10px; font-size:10px; cursor:pointer; }
+.craft-material-row { display:grid; grid-template-columns:minmax(200px,1fr) minmax(100px,.35fr) minmax(130px,.45fr) 34px; align-items:end; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.06); }
+.craft-material-row label,.craft-form label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:10px; }
+.craft-material-row select,.craft-material-row input,.craft-form select,.craft-form input { width:100%; min-width:0; border:1px solid var(--line); border-radius:5px; background:#090d12; color:var(--text); padding:10px; font:inherit; }
+.craft-material-row>strong { color:var(--gold); font-size:11px; white-space:nowrap; padding-bottom:10px; }
+.craft-material-row button { width:34px; height:36px; color:#c58b82; padding:0; }
+.craft-summary { margin-top:16px; }
+@media(max-width:700px) { .craft-form { grid-template-columns:1fr; }.craft-material-row { grid-template-columns:minmax(0,1fr) 90px 34px; gap:8px; }.craft-material-row>strong { grid-column:1/3; grid-row:2; padding:0; }.craft-material-row button { grid-column:3; grid-row:1; } }
