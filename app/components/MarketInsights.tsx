@@ -66,6 +66,21 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [craftBatch,setCraftBatch]=useState("1");
   const [craftOutputPrice,setCraftOutputPrice]=useState("");
   const [craftMaterials,setCraftMaterials]=useState<{id:string;name:string;quantity:string}[]>([{id:"",name:"",quantity:"1"}]);
+  const [craftHydratedKey,setCraftHydratedKey]=useState<string|null>(null);
+
+  useEffect(()=>{
+    const saved=read<{outputId:string;batch:string;outputPrice:string;materials:{id:string;name:string;quantity:string}[]}>(storageKey+":crafting",{outputId:"",batch:"1",outputPrice:"",materials:[{id:"",name:"",quantity:"1"}]});
+    setCraftOutputId(saved.outputId||"");
+    setCraftBatch(saved.batch||"1");
+    setCraftOutputPrice(saved.outputPrice||"");
+    setCraftMaterials(Array.isArray(saved.materials)&&saved.materials.length?saved.materials:[{id:"",name:"",quantity:"1"}]);
+    setCraftHydratedKey(storageKey);
+  },[storageKey]);
+
+  useEffect(()=>{
+    if(craftHydratedKey!==storageKey)return;
+    localStorage.setItem(storageKey+":crafting",JSON.stringify({outputId:craftOutputId,batch:craftBatch,outputPrice:craftOutputPrice,materials:craftMaterials}));
+  },[storageKey,craftHydratedKey,craftOutputId,craftBatch,craftOutputPrice,craftMaterials]);
 
   useEffect(()=>{
     setHistory(read(storageKey+":history",{}));
