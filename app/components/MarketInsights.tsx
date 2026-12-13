@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Clock3, Pickaxe, Database, ChartLine } from "lucide-react";
+
+type Item = { id:number; name:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
+type Props = { items:Item[]; realm:string; faction:string };
+type Snapshot = { at:number; price:number };
+type AlertRule = { id:string; itemId:number; itemName:string; target:number; active:boolean; fired:boolean };
+type Farm = { id:string; name:string; itemName:string; quantity:number; hours:number; costs:number; price:number };
+type Drop = { id:string; itemName:string; chance:number; quantity:number; price:number; source:string; verified:boolean };
+
+const read = <T,>(key:string, fallback:T):T => {
+  try { const raw=localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
+};
+const fmt = (c:number) => c>0 ? (c/10000).toLocaleString("de-DE",{maximumFractionDigits:2})+" G" : "—";
+const keyFor = (realm:string,faction:string) => "mantik-tools-"+realm+"-"+faction;
+
+export default function MarketInsights({items,realm,faction}:Props) {
+  const storageKey=keyFor(realm,faction);
+  const [tab,setTab]=useState("history");
+  const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
+  const [favorites,setFavorites]=useState<number[]>([]);
+  const [alerts,setAlerts]=useState<AlertRule[]>([]);
+  const [farms,setFarms]=useState<Farm[]>([]);
+  const [drops,setDrops]=useState<Drop[]>([]);
+  const [selectedId,setSelectedId]=useState<number>(0);
+  const [alertItem,setAlertItem]=useState("");
+  const [alertPrice,setAlertPrice]=useState("");
+  const [farmName,setFarmName]=useState("");
+  const [farmItem,setFarmItem]=useState("");
+  const [farmQty,setFarmQty]=useState("100");
+  const [farmHours,setFarmHours]=useState("1");
+  const [farmCosts,setFarmCosts]=useState("0");
+  const [dropName,setDropName]=useState("");
+  const [dropChance,setDropChance]=useState("1");
+  const [dropQty,setDropQty]=useState("1");
+  const [dropPrice,setDropPrice]=useState("");
+  const [dropSource,setDropSource]=useState("");
+
+  useEffect(()=>{
+    setHistory(read(storageKey+":history",{}));
+    setFavorites(read(storageKey+":favorites",[]));
+    setAlerts(read(storageKey+":alerts",[]));
+    setFarms(read(storageKey+":farms",[]));
+    setDrops(read(storageKey+":drops",[]));
+  },[storageKey]);
+
+  useEffect(()=>{
+    if(!items.length) return;
+    setHistory(old=>{
+      const next={...old};
+      let changed=false;
+      const now=Date.now();
+      for(const item of items){
+        const points=next[item.id]||[];
+        if(!points.length || now-points[points.length-1].at>=30*60*1000){
+          next[item.id]=[...points,{at:now,price:item.marketPrice}].filter(p=>now-p.at<=90*24*60*60*1000).slice(-4320);
+          changed=true;
+        }
+      }
+      return changed?next:old;
+    });
+  },[items]);
+
+  useEffect(()=>{ localStorage.setItem(storageKey+":history",JSON.stringify(history)); },[history,storageKey]);
+  useEffect(()=>{ localStorage.setItem(storageKey+":favorites",JSON.stringify(favorites)); },[favorites,storageKey]);
+  useEffect(()=>{ localStorage.setItem(storageKey+":alerts",JSON.stringify(alerts)); },[alerts,storageKey]);
+  useEffect(()=>{ localStorage.setItem(storageKey+":farms",JSON.stringify(farms)); },[farms,storageKey]);
+  useEffect(()=>{ localStorage.setItem(storageKey+":drops",JSON.stringify(drops)); },[drops,storageKey]);
+
+  useEffect(()=>{
+    if(!items.length) return;
+    setAlerts(old=>old.map(a=>{
+      const current=items.find(i=>i.id===a.itemId);
+      if(!current || !a.active || a.fired || current.marketPrice<=0 || current.marketPrice>a.target) return a;
+      return {...a,fired:true};
+    }));
+  },[items]);
+
+  const selected=items.find(i=>i.id===selectedId)||items[0];
+  const points=selected ? history[selected.id]||[] : [];
+  const min=points.length?Math.min(...points.map(p=>p.price)):0;
+  const max=points.length?Math.max(...points.map(p=>p.price)):0;
+  const movers=[...items].filter(i=>i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
+  const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
+  const favoriteItems=items.filter(i=>favorites.includes(i.id));
+
+  const addAlert=()=>{
+    const item=items.find(i=>i.id===Number(alertItem));
+    const target=Number(alertPrice)*10000;
+    if(!item||!Number.isFinite(target)||target<=0)return;
+    setAlerts(old=>[...old,{id:crypto.randomUUID(),itemId:item.id,itemName:item.name,target,active:true,fired:false}]);
+    setAlertPrice("");
+  };
+  const addFarm=()=>{
+    const q=Number(farmQty),h=Number(farmHours),cost=Number(farmCosts);
+    if(!farmName.trim()||!farmItem.trim()||q<=0||h<=0||cost<0)return;
+    const matched=items.find(i=>i.name.toLowerCase()===farmItem.trim().toLowerCase());
+    setFarms(old=>[...old,{id:crypto.randomUUID(),name:farmName.trim(),itemName:farmItem.trim(),quantity:q,hours:h,costs:cost*10000,price:matched?.marketPrice||0}]);
+    setFarmName("");setFarmItem("");setFarmQty("100");setFarmHours("1");setFarmCosts("0");
+  };
+  const addDrop=()=>{
+    const chance=Number(dropChance),qty=Number(dropQty),price=Number(dropPrice)*10000;
+    if(!dropName.trim()||!dropSource.trim()||chance<=0||chance>100||qty<=0||price<0)return;
+    setDrops(old=>[...old,{id:crypto.randomUUID(),itemName:dropName.trim(),chance,quantity:qty,price,source:dropSource.trim(),verified:false}]);
+    setDropName("");setDropSource("");setDropPrice("");
+  };
+  const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["watch","Favoriten & Alarme"],["farms","Farmspots"],["drops","Drop-Datenbank"]] as const;
+
+  return <section className="tools-card">
+    <div className="tools-heading"><div><div className="section-kicker">MARKTANALYSE & FARMING</div><h2>Deine Werkzeuge</h2><p>Persönliche Daten werden in diesem Browser gespeichert.</p></div></div>
+    <nav className="tools-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+
+    {tab==="history"&&<div className="tool-content">
+      <div className="tool-row"><div><h3>Preisverlauf</h3><p>Ab jetzt werden bei jedem Abruf lokale Preispunkte gesammelt. Ältere Daten werden nicht rückwirkend ergänzt.</p></div>
+        <select value={selected?.id||0} onChange={e=>setSelectedId(Number(e.target.value))}>{items.slice(0,500).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
+      {selected&&<><div className="history-summary"><div><small>AKTUELLER MARKTWERT</small><strong>{fmt(selected.marketPrice)}</strong></div><div><small>HISTORISCHES TIEF</small><strong>{fmt(min)}</strong></div><div><small>HISTORISCHES HOCH</small><strong>{fmt(max)}</strong></div><div><small>GESAMMELTE PUNKTE</small><strong>{points.length}</strong></div></div>
+      {points.length>1?<div className="price-chart"><svg viewBox="0 0 800 190" role="img" aria-label="Lokaler Preisverlauf"><polyline fill="none" stroke="#e4b85c" strokeWidth="3" strokeLinejoin="round" points={points.map((p,index)=>{const x=12+index/(Math.max(points.length-1,1))*776;const y=174-((p.price-min)/(max-min||1))*150;return x+","+y;}).join(" ")}/></svg></div>:<div className="tool-empty"><ChartLine size={24}/><strong>Noch nicht genug Preisdaten</strong><span>Nach mindestens zwei Preisabrufen erscheint hier ein Verlauf.</span></div>}</>}
+    </div>}
+
+    {tab==="movers"&&<div className="tool-content movers-grid">
+      <div><h3><TrendingUp size={17}/> Top-Aufsteiger (24h)</h3>{rising.map(i=><div className="mover-row" key={i.id}><span>{i.name}</span><strong className="trend-up">+{i.change24h.toLocaleString("de-DE")}%</strong></div>)}</div>
+      <div><h3><TrendingDown size={17}/> Top-Verlierer (24h)</h3>{falling.map(i=><div className="mover-row" key={i.id}><span>{i.name}</span><strong className="trend-down">{i.change24h.toLocaleString("de-DE")}%</strong></div>)}</div>
+      <p className="tool-note">Quelle: 24-Stunden-Veränderung von Umbral Market. Das sind Marktbewegungen, keine garantierten Gewinnchancen.</p>
+    </div>}
+
+    {tab==="watch"&&<div className="tool-content">
+      <h3><Star size={17}/> Favoriten</h3>
+      <div className="watch-list">{favoriteItems.map(i=><div className="watch-row" key={i.id}><span>{i.name}</span><strong>{fmt(i.marketPrice)}</strong><button onClick={()=>toggleFavorite(i.id)} aria-label="Favorit entfernen"><Trash2 size={15}/></button><a href={i.url} target="_blank" rel="noreferrer">Item öffnen</a></div>)}{!favoriteItems.length&&<p className="tool-note">Noch keine Favoriten. Füge Items über die Auswahl unten hinzu.</p>}</div>
+      <div className="tool-form"><label>Item zu Favoriten hinzufügen<select id="favorite-select" defaultValue=""><option value="" disabled>Item auswählen</option>{items.slice(0,1000).filter(i=>!favorites.includes(i.id)).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label><button onClick={()=>{const el=document.getElementById("favorite-select") as HTMLSelectElement|null;if(el?.value)toggleFavorite(Number(el.value));}}> <Plus size={15}/> Hinzufügen</button></div>
+      <h3><Bell size={17}/> Preisalarme</h3>
+      <div className="tool-form"><label>Item<select value={alertItem} onChange={e=>setAlertItem(e.target.value)}><option value="">Item auswählen</option>{items.slice(0,1000).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label><label>Zielpreis in Gold<input value={alertPrice} onChange={e=>setAlertPrice(e.target.value)} type="number" min="0" step="0.01" placeholder="z. B. 25"/></label><button onClick={addAlert}><Plus size={15}/> Alarm erstellen</button></div>
+      {alerts.map(a=><div className="watch-row" key={a.id}><span>{a.itemName} · unter {fmt(a.target)}</span><strong>{a.fired?"Ziel erreicht":a.active?"Aktiv":"Pausiert"}</strong><button onClick={()=>setAlerts(old=>old.filter(x=>x.id!==a.id))} aria-label="Alarm löschen"><Trash2 size={15}/></button></div>)}
+      <p className="tool-note">Alarme werden geprüft, wenn die Seite geöffnet ist und neue Marktdaten geladen werden. Keine Push-Benachrichtigung im Hintergrund.</p>
+    </div>}
+
+    {tab==="farms"&&<div className="tool-content">
+      <div className="tool-row"><div><h3><Pickaxe size={17}/> Farmspot-Rechner</h3><p>Trage deine gemessene Ausbeute ein. Der Rechner bewertet sie zum aktuellen Marktwert, falls das Item gefunden wird.</p></div></div>
+      <div className="tool-form"><label>Farmspot / Route<input value={farmName} onChange={e=>setFarmName(e.target.value)} placeholder="z. B. Silithus – Elementare"/></label><label>Itemname<input value={farmItem} onChange={e=>setFarmItem(e.target.value)} placeholder="Exakter Itemname"/></label><label>Menge pro Run<input type="number" min="1" value={farmQty} onChange={e=>setFarmQty(e.target.value)}/></label><label>Stunden pro Run<input type="number" min="0.1" step="0.1" value={farmHours} onChange={e=>setFarmHours(e.target.value)}/></label><label>Kosten pro Stunde (G)<input type="number" min="0" value={farmCosts} onChange={e=>setFarmCosts(e.target.value)}/></label><button onClick={addFarm}><Plus size={15}/> Farmspot speichern</button></div>
+      {farms.map(f=>{const current=items.find(i=>i.name.toLowerCase()===f.itemName.toLowerCase());const price=current?.marketPrice||f.price;const perHour=(f.quantity*f.hours?f.quantity/f.hours:0)*price-f.costs;return <div className="farm-result" key={f.id}><div><strong>{f.name}</strong><small>{f.quantity} × {f.itemName} · {f.hours} Std.</small></div><strong>{fmt(perHour)} / Std.</strong><button onClick={()=>setFarms(old=>old.filter(x=>x.id!==f.id))} aria-label="Farmspot löschen"><Trash2 size={15}/></button></div>;})}
+      <p className="tool-note">Schätzung auf Basis deiner eingetragenen Menge und des Marktwerts. Nicht enthalten: Verkaufsgebühren, nicht verkaufte Ware, Konkurrenz oder Respawn-Zeiten.</p>
+    </div>}
+
+    {tab==="drops"&&<div className="tool-content">
+      <h3><Database size={17}/> Drop-Datenbank</h3>
+      <p>Hier kannst du beobachtete Drops dokumentieren. Einträge sind zunächst unbestätigt und werden nicht als offizielle Dropchancen ausgegeben.</p>
+      <div className="tool-form"><label>Itemname<input value={dropName} onChange={e=>setDropName(e.target.value)} placeholder="Drop-Item"/></label><label>Dropchance (%)<input type="number" min="0.01" max="100" step="0.01" value={dropChance} onChange={e=>setDropChance(e.target.value)}/></label><label>Menge pro Drop<input type="number" min="1" value={dropQty} onChange={e=>setDropQty(e.target.value)}/></label><label>Marktwert pro Item (G)<input type="number" min="0" step="0.01" value={dropPrice} onChange={e=>setDropPrice(e.target.value)} placeholder="optional"/></label><label>Quelle / Mob / Gebiet<input value={dropSource} onChange={e=>setDropSource(e.target.value)} placeholder="Wo wurde es beobachtet?"/></label><button onClick={addDrop}><Plus size={15}/> Drop dokumentieren</button></div>
+      {drops.map(d=><div className="farm-result" key={d.id}><div><strong>{d.itemName}</strong><small>{d.source} · {d.chance}% · Menge {d.quantity} · {d.verified?"Verifiziert":"Eigene Beobachtung"}</small></div><strong>{d.price?fmt(d.price*d.quantity*d.chance/100)+" Erwartungswert": "Kein Preis"}</strong><button onClick={()=>setDrops(old=>old.filter(x=>x.id!==d.id))} aria-label="Drop löschen"><Trash2 size={15}/></button></div>)}
+      {!drops.length&&<div className="tool-empty"><Database size={24}/><strong>Noch keine Drop-Daten</strong><span>Es werden keine Dropchancen erfunden. Füge eigene Beobachtungen hinzu.</span></div>}
+      <p className="tool-note">Dropchancen sind nur so zuverlässig wie die zugrunde liegende Stichprobe. Eigene Einträge sind nicht automatisch verifiziert.</p>
+    </div>}
+  </section>;
+}
