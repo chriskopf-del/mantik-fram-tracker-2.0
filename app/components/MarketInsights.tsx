@@ -106,7 +106,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const farmPotential = farmSpots.flatMap(spot=>spot.mobs.map(mob=>{
     const pricedDrops=mob.drops.map(drop=>{
       const live=items.find(i=>matchesItemName(i,drop.item));
-      return { ...drop, price:live?.marketPrice||0 };
+      return { ...drop, price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"" };
     }).filter(drop=>drop.price>0);
     const expectedPerKill=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
@@ -202,7 +202,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
       {farmKills>0&&Number.isFinite(farmKills)?<div className="farm-potential-list">{farmPotential.slice(0,20).map((row,index)=><article className="farm-potential-row" key={row.id}>
         <span className="rank-number">#{index+1}</span><div className="farm-potential-main"><strong>{row.mob}</strong><small>{row.zone} · {row.pricedDrops.length} von {row.totalDrops} Drops mit Marktpreis</small></div>
         <div className="farm-potential-value"><strong>{fmt(row.goldPerHour)}</strong><small>erwartet / Std.</small></div>
-        <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div>
+        <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div>
       </article>)}</div>:<div className="tool-empty"><Pickaxe size={24}/><strong>Killrate eingeben</strong><span>Trage ein, wie viele Exemplare eines einzelnen Mobs du pro Stunde ungefähr tötest.</span></div>}
       {!farmPotential.length&&<p className="tool-note">Für die hinterlegten Drops wurden in den aktuell geladenen Marktdaten keine passenden Itempreise gefunden.</p>}
       <p className="tool-note">Wichtig: Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine Killrate. Dropchancen sind Umbral-Schätzungen; nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
