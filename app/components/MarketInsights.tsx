@@ -27,6 +27,7 @@ const normalizeItemName = (value:string) => value
   .replace(/ß/g,"ss")
   .replace(/^(rezept|recipe)\s*:\s*/i,"")
   .replace(/[^a-z0-9]+/g,"");
+const hasReliableTrend = (item:Item) => item.marketPrice>=1000 && item.minPrice>0 && item.quantity>0 && Number.isFinite(item.change24h) && Math.abs(item.change24h)<=500;
 const matchesItemName = (item:Item, name:string) => {
   const target=normalizeItemName(name);
   return !!target && (normalizeItemName(item.name)===target || normalizeItemName(item.nameEn||"")===target);
@@ -129,10 +130,10 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const points=selected ? history[selected.id]||[] : [];
   const min=points.length?Math.min(...points.map(p=>p.price)):0;
   const max=points.length?Math.max(...points.map(p=>p.price)):0;
-  const movers=[...items].filter(i=>i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
+  const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
-  const marketOpportunities=[...items].filter(i=>i.marketPrice>0&&i.change24h>0&&i.soldPerDay>0).sort((a,b)=>((b.change24h>0?b.change24h:0)*Math.log1p(b.soldPerDay))-((a.change24h>0?a.change24h:0)*Math.log1p(a.soldPerDay))).slice(0,20);
+  const marketOpportunities=[...items].filter(i=>hasReliableTrend(i)&&i.change24h>0&&i.soldPerDay>0).sort((a,b)=>((b.change24h>0?b.change24h:0)*Math.log1p(b.soldPerDay))-((a.change24h>0?a.change24h:0)*Math.log1p(a.soldPerDay))).slice(0,20);
   const toggleFarmFavorite=(id:string)=>setFarmFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const visibleFarmSpots=farmSpots.filter(spot=>{
     const q=farmSearch.toLowerCase();
