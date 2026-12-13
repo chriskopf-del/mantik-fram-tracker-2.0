@@ -48,6 +48,10 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [dropQty,setDropQty]=useState("1");
   const [dropPrice,setDropPrice]=useState("");
   const [dropSource,setDropSource]=useState("");
+  const [craftOutputId,setCraftOutputId]=useState("");
+  const [craftBatch,setCraftBatch]=useState("1");
+  const [craftFee,setCraftFee]=useState("5");
+  const [craftMaterials,setCraftMaterials]=useState<{id:string;quantity:string}[]>([{id:"",quantity:"1"}]);
 
   useEffect(()=>{
     setHistory(read(storageKey+":history",{}));
@@ -122,6 +126,20 @@ export default function MarketInsights({items,realm,faction}:Props) {
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
 
+  const recipeItems=items.filter(i=>/^(rezept|recipe)\\s*:/i.test(i.name.trim()));
+  const craftOutput=items.find(i=>i.id===Number(craftOutputId));
+  const craftCount=Math.max(1,Number(craftBatch)||1);
+  const craftMaterialRows=craftMaterials.map(row=>{
+    const item=items.find(i=>i.id===Number(row.id));
+    const quantity=Math.max(0,Number(row.quantity)||0);
+    return {item,quantity,cost:(item?.marketPrice||0)*quantity};
+  });
+  const craftMaterialsCost=craftMaterialRows.reduce((sum,row)=>sum+row.cost,0)*craftCount;
+  const craftGross=(craftOutput?.marketPrice||0)*craftCount;
+  const craftFeeAmount=craftGross*Math.min(100,Math.max(0,Number(craftFee)||0))/100;
+  const craftNet=craftGross-craftFeeAmount-craftMaterialsCost;
+  const craftReady=!!craftOutput&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
+  const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",quantity:"1"}]);
   const addAlert=()=>{
     const item=items.find(i=>i.id===Number(alertItem));
     const target=Number(alertPrice)*10000;
@@ -143,7 +161,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     setDropName("");setDropSource("");setDropPrice("");
   };
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -173,6 +191,32 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <strong className={item.change24h>0?"trend-up":"muted"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}%</strong><strong>{fmt(item.marketPrice)}</strong><a href={item.url} target="_blank" rel="noreferrer">Markt ↗</a>
       </div>)}</div>
       <p className="tool-note">Das ist ein Beobachtungsfilter, keine Kauf- oder Gewinnempfehlung. Ein steigender Preis bei vielen Verkäufen kann auf Aktivität hindeuten; Gebühren, Preismanipulation und tatsächliche Verkaufserlöse sind nicht bekannt.</p>
+    </div>}
+
+    {tab==="crafting"&&<div className="tool-content">
+      <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Vergleicht den aktuellen Marktwert des fertigen Items mit deinen eingetragenen Materialkosten. Materialmengen gelten pro Herstellung.</p></div></div>
+      <div className="tool-form craft-form">
+        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+        <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
+        <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
+      </div>
+      <div className="craft-materials">
+        <div className="tool-row"><div><h3>Materialien pro Herstellung</h3><p>Wähle jedes Material aus den geladenen Marktdaten und trage die benötigte Menge ein.</p></div><button onClick={addCraftMaterial}><Plus size={15}/> Material hinzufügen</button></div>
+        {craftMaterials.map((row,index)=><div className="craft-material-row" key={index}>
+          <label>Material<select value={row.id} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,id:e.target.value}:entry))}><option value="">Material auswählen</option>{items.filter(i=>!/^(rezept|recipe)\\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+          <label>Menge<input type="number" min="0.01" step="0.01" value={row.quantity} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,quantity:e.target.value}:entry))}/></label>
+          <strong>{fmt(craftMaterialRows[index]?.cost||0)} / Herstellung</strong>
+          <button onClick={()=>setCraftMaterials(old=>old.length>1?old.filter((_,i)=>i!==index):[{id:"",quantity:"1"}])} aria-label="Material entfernen"><Trash2 size={15}/></button>
+        </div>)}
+      </div>
+      {craftReady&&<div className="history-summary craft-summary">
+        <div><small>VERKAUFSWERT · {craftCount} STK.</small><strong>{fmt(craftGross)}</strong></div>
+        <div><small>MATERIALKOSTEN</small><strong>{fmt(craftMaterialsCost)}</strong></div>
+        <div><small>GEBÜHREN · {Number(craftFee)||0}%</small><strong>{fmt(craftFeeAmount)}</strong></div>
+        <div><small>ERGEBNIS / CHARGE</small><strong className={craftNet>=0?"trend-up":"trend-down"}>{craftNet>=0?"+":""}{fmt(craftNet)}</strong></div>
+      </div>}
+      {!craftReady&&<div className="tool-empty"><Database size={24}/><strong>Rezept konfigurieren</strong><span>Wähle das fertige Item und mindestens ein Material aus, um die Kalkulation zu sehen.</span></div>}
+      {craftReady&&<p className="tool-note">Rechnung auf Basis der aktuellen Marktwerte: Verkaufspreis minus eingestellte Auktionshausgebühr und Materialkosten. Es werden keine Rezept-Reagenzien automatisch ausgelesen. Nicht enthalten sind Einlagen, Herstellungsprocs, zusätzliche Kosten, Preisänderungen und nicht verkaufte Ware. Das Ergebnis ist eine Schätzung, kein garantierter Gewinn.</p>}
     </div>}
 
     {tab==="watch"&&<div className="tool-content">
