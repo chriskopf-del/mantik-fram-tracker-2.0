@@ -34,7 +34,7 @@ export const farmSpots: FarmSpot[] = [
   { id:"silithus-cyclone-warrior", zone:"Silithus", continent:"Kalimdor", minLevel:57, maxLevel:59, kind:"mob", mobs:[
     {name:"Cyclone Warrior",minLevel:57,maxLevel:59,drops:[{item:"Essence of Air",chance:11.2},{item:"Elemental Air",chance:10.4}]}
   ], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung" },
-  { id:"black-lotus", zone:"Mehrere Gebiete", continent:"Kalimdor & Östliche Königreiche", minLevel: herbalismLevel(), maxLevel:300, kind:"gather", profession:"Kräuterkunde", skill:300, mobs:[
+  { id:"black-lotus", zone:"Mehrere Gebiete", continent:"Kalimdor & Östliche Königreiche", minLevel:300, maxLevel:300, kind:"gather", profession:"Kräuterkunde", skill:300, mobs:[
     {name:"Black Lotus",minLevel:300,maxLevel:300,drops:[{item:"Black Lotus",chance:100}]}
   ], zones:["Brennende Steppe","Östliche Pestländer","Winterquell","Silithus","Teufelswald"], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung", note:"100 % bezeichnet den Ertrag pro erfolgreichem Node, nicht die Spawnchance." },
   { id:"dreamfoil", zone:"Mehrere Gebiete", continent:"Kalimdor & Östliche Königreiche", minLevel:270, maxLevel:270, kind:"gather", profession:"Kräuterkunde", skill:270, mobs:[
@@ -48,4 +48,3 @@ export const farmSpots: FarmSpot[] = [
   ], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung" }
 ];
 
-function herbalismLevel(){ return 300; }
