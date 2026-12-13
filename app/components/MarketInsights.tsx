@@ -56,6 +56,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [craftOutputId,setCraftOutputId]=useState("");
   const [craftBatch,setCraftBatch]=useState("1");
   const [craftFee,setCraftFee]=useState("5");
+  const [craftOutputPrice,setCraftOutputPrice]=useState("");
   const [craftMaterials,setCraftMaterials]=useState<{id:string;quantity:string}[]>([{id:"",quantity:"1"}]);
 
   useEffect(()=>{
@@ -135,7 +136,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const craftOutput=items.find(i=>i.id===Number(craftOutputId));
   const selectedRecipe=recipes.find(r=>r.recipeId===Number(craftRecipeId));
   const missingRecipeMaterials=selectedRecipe?.materials.filter(m=>!items.some(i=>i.id===m.id))||[];
-  const loadRecipe=(id:string)=>{setCraftRecipeId(id);const recipe=recipes.find(r=>r.recipeId===Number(id));if(!recipe)return;setCraftOutputId(String(recipe.outputId));setCraftMaterials(recipe.materials.map(m=>({id:items.some(i=>i.id===m.id)?String(m.id):"",quantity:String(m.quantity)})));};
+  const loadRecipe=(id:string)=>{setCraftRecipeId(id);const recipe=recipes.find(r=>r.recipeId===Number(id));if(!recipe)return;setCraftOutputId(String(recipe.outputId));setCraftOutputPrice("");setCraftMaterials(recipe.materials.map(m=>({id:items.some(i=>i.id===m.id)?String(m.id):"",quantity:String(m.quantity)})));};
   const craftCount=Math.max(1,Number(craftBatch)||1);
   const craftMaterialRows=craftMaterials.map(row=>{
     const item=items.find(i=>i.id===Number(row.id));
@@ -143,10 +144,11 @@ export default function MarketInsights({items,realm,faction}:Props) {
     return {item,quantity,cost:(item?.marketPrice||0)*quantity};
   });
   const craftMaterialsCost=craftMaterialRows.reduce((sum,row)=>sum+row.cost,0)*craftCount;
-  const craftGross=(craftOutput?.marketPrice||0)*craftCount;
+  const craftOutputMarketPrice=craftOutput?.marketPrice||((Number(craftOutputPrice)||0)*10000);
+  const craftGross=craftOutputMarketPrice*craftCount;
   const craftFeeAmount=craftGross*Math.min(100,Math.max(0,Number(craftFee)||0))/100;
   const craftNet=craftGross-craftFeeAmount-craftMaterialsCost;
-  const craftReady=!!craftOutput&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
+  const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
   const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",quantity:"1"}]);
   const addAlert=()=>{
     const item=items.find(i=>i.id===Number(alertItem));
@@ -203,12 +205,13 @@ export default function MarketInsights({items,realm,faction}:Props) {
 
     {tab==="crafting"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Wähle aus 1.573 WoW-Forever-Rezepten. Ausgabe und Reagenzien werden automatisch geladen; die Preise stammen aus dem aktuellen Umbral-Markt.</p></div></div>
-      <div className="tool-form craft-form">\n        <label>Rezept aus WoWhead-Datenbank<select value={craftRecipeId} onChange={e=>loadRecipe(e.target.value)}><option value="">Rezept auswählen oder manuell kalkulieren</option>{recipes.filter(r=>items.some(i=>i.id===r.outputId)).sort((a,b)=>a.recipeName.localeCompare(b.recipeName)).map(r=><option key={r.recipeId} value={r.recipeId}>{r.recipeName} → {r.outputName}</option>)}</select></label>
-        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+      <div className="tool-form craft-form">\n        <label>Rezept aus WoWhead-Datenbank<select value={craftRecipeId} onChange={e=>loadRecipe(e.target.value)}><option value="">Rezept auswählen oder manuell kalkulieren</option>{recipes.slice().sort((a,b)=>a.recipeName.localeCompare(b.recipeName)).map(r=><option key={r.recipeId} value={r.recipeId}>{r.recipeName} → {r.outputName}</option>)}</select></label>
+        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{selectedRecipe&&!items.some(i=>i.id===selectedRecipe.outputId)&&<option value={selectedRecipe.outputId}>{selectedRecipe.outputName} · kein Marktpreis</option>}{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
         <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
       </div>
-      {selectedRecipe&&<p className="tool-note">Rezeptdaten: {selectedRecipe.recipeName} · Ausgabe: {selectedRecipe.outputName} · <a href={selectedRecipe.source} target="_blank" rel="noreferrer">Quelle öffnen ↗</a>{missingRecipeMaterials.length>0&&` · ${missingRecipeMaterials.length} Material(ien) sind im aktuell geladenen Markt nicht verfügbar und müssen manuell ausgewählt werden.`}</p>}
+      {selectedRecipe&&<p className="tool-note">Rezeptdaten: {selectedRecipe.recipeName} · Ausgabe: {selectedRecipe.outputName} · <a href={selectedRecipe.source} target="_blank" rel="noreferrer">Quelle öffnen ↗</a>{missingRecipeMaterials.length>0&&` · ${missingRecipeMaterials.length} Material(ien) sind im aktuell geladenen Markt nicht verfügbar und müssen manuell ausgewählt werden.`}{!craftOutput&&" · Für das Ausgabe-Item liegt aktuell kein Marktpreis vor; du kannst ihn unten manuell eintragen."}</p>}
+      {selectedRecipe&&!craftOutput&&<label className="craft-output-price">Manueller Verkaufspreis des Ausgabe-Items (Gold)<input type="number" min="0" step="0.01" value={craftOutputPrice} onChange={e=>setCraftOutputPrice(e.target.value)} placeholder="z. B. 125.50"/></label>}
       <div className="craft-materials">
         <div className="tool-row"><div><h3>Materialien pro Herstellung</h3><p>Wähle jedes Material aus den geladenen Marktdaten und trage die benötigte Menge ein.</p></div><button onClick={addCraftMaterial}><Plus size={15}/> Material hinzufügen</button></div>
         {craftMaterials.map((row,index)=><div className="craft-material-row" key={index}>
