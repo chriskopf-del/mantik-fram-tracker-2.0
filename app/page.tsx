@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, ChevronDown, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, CircleHelp, SlidersHorizontal, LoaderCircle } from "lucide-react";
+import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, CircleHelp, SlidersHorizontal, LoaderCircle } from "lucide-react";
 
 type Market = "pve" | "pvp";
 type Faction = "all" | "alliance" | "horde" | "neutral";
@@ -126,7 +126,12 @@ export default function Home() {
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
           <label className="select-box"><SlidersHorizontal size={15} /><select aria-label="Kategorie"><option>Alle Items</option></select><ChevronDown size={14} /></label>
-          <label className="select-box"><ArrowUpDown size={15} /><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="market">Marktwert</option><option value="price">Niedrigster Preis</option><option value="name">Name</option></select><ChevronDown size={14} /></label>
+          <div className="sort-tabs" role="group" aria-label="Sortierung">
+            <span className="sort-label"><ArrowUpDown size={14} /> SORTIEREN:</span>
+            <button type="button" className={sort === "market" ? "active" : ""} onClick={() => setSort("market")}>Marktwert</button>
+            <button type="button" className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Niedrigster Preis</button>
+            <button type="button" className={sort === "name" ? "active" : ""} onClick={() => setSort("name")}>Name</button>
+          </div>
         </div>
         <div className="table-wrap">
           <table>
