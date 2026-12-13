@@ -154,8 +154,13 @@ export default function MarketInsights({items,realm,faction}:Props) {
     const expectedPerKill=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
-  const farmDropCoverage = farmSpots.filter(spot=>spot.kind==="mob").reduce((acc,spot)=>acc+spot.mobs.reduce((n,mob)=>n+mob.drops.filter(drop=>items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).length,0),0);
-  const farmDropTotal = farmSpots.filter(spot=>spot.kind==="mob").reduce((acc,spot)=>acc+spot.mobs.reduce((n,mob)=>n+mob.drops.length,0),0);
+  const mobFarmSpots = farmSpots.filter(spot=>spot.kind==="mob");
+  const allMobDrops = mobFarmSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({ ...drop, zone:spot.zone, mob:mob.name, source:spot.sourceLabel }))));
+  const pricedDropNames = new Set(allMobDrops.filter(drop=>items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item));
+  const farmDropCoverage = pricedDropNames.size;
+  const farmDropTotal = new Set(allMobDrops.map(drop=>drop.item)).size;
+  const unmatchedFarmDrops = [...new Set(allMobDrops.filter(drop=>!items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item))].sort((a,b)=>a.localeCompare(b,"en"));
+  const farmDropCoveragePercent = farmDropTotal ? Math.round(farmDropCoverage/farmDropTotal*100) : 0;
 
   const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
   const craftOutput=items.find(i=>i.id===Number(craftOutputId));
@@ -296,8 +301,9 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Geschätztes Goldpotenzial</h3><p>Vergleicht einzelne Mobs anhand ihrer hinterlegten Dropchancen und der aktuell geladenen Marktpreise. Itemnamen werden sprachübergreifend und ohne Satzzeichen abgeglichen.</p></div></div>
       <div className="farmdb-filters farm-potential-controls">
         <label>Mobs pro Stunde<input type="number" min="1" max="2000" step="1" value={farmKillsPerHour} onChange={e=>setFarmKillsPerHour(e.target.value)} /></label>
-        <span>Deine geschätzte Killrate · wird auf jeden Mob einzeln angewendet · {farmDropCoverage} von {farmDropTotal} hinterlegten Drops mit aktuellem Marktpreis</span>
+        <span>Deine geschätzte Killrate · wird auf jeden Mob einzeln angewendet · {farmDropCoverage} von {farmDropTotal} unterschiedlichen Drop-Items mit aktuellem Marktpreis ({farmDropCoveragePercent} %)</span>
       </div>
+      {unmatchedFarmDrops.length>0&&<details className="farmdb-unmatched"><summary>{unmatchedFarmDrops.length} Drop-Items ohne zuordenbaren Marktpreis anzeigen</summary><p>{unmatchedFarmDrops.join(" · ")}</p><small>Die Namen stammen aus der Farmspot-Datenbank. Prüfe Realm, Fraktion und die englischen Itemnamen in den Marktdaten.</small></details>}
       {farmKills>0&&Number.isFinite(farmKills)?<div className="farm-potential-list">{farmPotential.slice(0,20).map((row,index)=><article className="farm-potential-row" key={row.id}>
         <span className="rank-number">#{index+1}</span><div className="farm-potential-main"><strong><a className="farm-potential-mob-link" href={"https://www.wowhead.com/classic/search?q="+encodeURIComponent(row.mob)} target="_blank" rel="noreferrer" title={"Mob bei Wowhead suchen: "+row.mob}>{row.mob}</a></strong><small>{row.zone} · {row.pricedDrops.length} von {row.totalDrops} Drops mit Marktpreis</small></div>
         <div className="farm-potential-value"><strong>{fmt(row.goldPerHour)}</strong><small>erwartet / Std.</small></div>
