@@ -137,3 +137,18 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .farmarea-row { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid rgba(255,255,255,.045); font-size:10px; }
 .farmarea-row span { color:#d5dbe3; }.farmarea-row small { color:var(--muted); white-space:nowrap; }
 @media(max-width:800px) { .farmarea-columns { grid-template-columns:1fr; }.farmarea-heading { flex-direction:column; } }
+
+
+/* Estimated farm gold potential */
+.farm-potential-controls { align-items:center; }
+.farm-potential-controls label { flex:0 1 220px; }
+.farm-potential-controls span { color:var(--muted); font-size:10px; }
+.farm-potential-list { display:grid; gap:8px; }
+.farm-potential-row { display:grid; grid-template-columns:30px minmax(150px,1fr) auto; align-items:center; gap:10px; padding:12px; border:1px solid var(--line); border-radius:7px; background:#0d1117; }
+.farm-potential-main,.farm-potential-value { display:flex; flex-direction:column; gap:4px; }
+.farm-potential-main strong { color:var(--text); font-size:11px; }
+.farm-potential-main small,.farm-potential-value small { color:var(--muted); font-size:9px; }
+.farm-potential-value { text-align:right; }
+.farm-potential-value strong { color:var(--gold); font-size:14px; white-space:nowrap; }
+.farm-potential-detail { grid-column:2/-1; display:flex; flex-wrap:wrap; gap:6px 12px; color:#9da9b7; font-size:9px; }
+@media(max-width:600px) { .farm-potential-row { grid-template-columns:24px minmax(0,1fr) auto; padding:10px 8px; }.farm-potential-detail { grid-column:1/-1; padding-left:34px; } }
