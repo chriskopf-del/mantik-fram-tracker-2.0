@@ -41,3 +41,9 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .ranking-value { color:#e2c17c; font-weight:700; }
 .ranking-value small { display:block; margin-top:3px; color:#74808d; font-size:9px; font-weight:400; }
 @media (max-width:800px) { .view-tabs { padding:0 16px 14px; } .view-tabs button { flex:1; } }
+
+
+/* Ensure sort controls remain above nearby layout layers and receive pointer/touch input. */
+.toolbar { position: relative; z-index: 2; }
+.sort-tabs { position: relative; z-index: 3; isolation: isolate; }
+.sort-tabs button { position: relative; z-index: 4; pointer-events: auto; touch-action: manipulation; }
