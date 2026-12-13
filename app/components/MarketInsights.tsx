@@ -202,7 +202,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     </div>}
 
     {tab==="crafting"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Vergleicht den aktuellen Marktwert des fertigen Items mit deinen eingetragenen Materialkosten. Materialmengen gelten pro Herstellung.</p></div></div>
+      <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Wähle aus 1.573 WoW-Forever-Rezepten. Ausgabe und Reagenzien werden automatisch geladen; die Preise stammen aus dem aktuellen Umbral-Markt.</p></div></div>
       <div className="tool-form craft-form">\n        <label>Rezept aus WoWhead-Datenbank<select value={craftRecipeId} onChange={e=>loadRecipe(e.target.value)}><option value="">Rezept auswählen oder manuell kalkulieren</option>{recipes.filter(r=>items.some(i=>i.id===r.outputId)).sort((a,b)=>a.recipeName.localeCompare(b.recipeName)).map(r=><option key={r.recipeId} value={r.recipeId}>{r.recipeName} → {r.outputName}</option>)}</select></label>
         <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
