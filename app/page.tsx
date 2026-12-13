@@ -46,6 +46,30 @@ export default function Home() {
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
+    try {
+      setPriceHistory(JSON.parse(localStorage.getItem(historyKey(market, faction)) || "{}") as PriceHistory);
+    } catch {
+      setPriceHistory({});
+    }
+  }, [market, faction]);
+
+  useEffect(() => {
+    if (!data?.items?.length || loadedMarketKey !== market + "-" + faction) return;
+    const now = Date.now();
+    setPriceHistory(previous => {
+      const next: PriceHistory = { ...previous };
+      for (const item of data.items) {
+        if (item.marketPrice <= 0) continue;
+        const points = [...(next[item.id] || [])];
+        if (!points.length || now - points[points.length - 1].at >= 12 * 60 * 60 * 1000) points.push({ at: now, price: item.marketPrice });
+        next[item.id] = points.filter(point => now - point.at <= 32 * 24 * 60 * 60 * 1000).slice(-64);
+      }
+      try { localStorage.setItem(historyKey(market, faction), JSON.stringify(next)); } catch { /* Retain current session history if storage is full. */ }
+      return next;
+    });
+  }, [data, market, faction, loadedMarketKey]);
+
+  useEffect(() => {
     let active = true;
     const load = async () => {
       setLoading(true);
@@ -143,7 +167,7 @@ export default function Home() {
 
       <section className="content-card">
         <div className="content-heading">
-          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise werden ab jetzt lokal gesammelt."}</p></div>
+          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise werden ab jetzt lokal gesammelt. Historische Preise werden ab jetzt lokal gesammelt."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         <div className="view-tabs" role="group" aria-label="Ansicht">
@@ -175,13 +199,16 @@ export default function Home() {
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : "—"}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : "—"}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : "—"}</td>
                   <td className={!hasReliableTrend(item) || !item.change24h ? "muted" : item.change24h > 0 ? "trend-up" : "trend-down"}>{hasReliableTrend(item) && item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
               ))}
               {loading && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
-              {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 7 : 6} className="empty-state">Keine Items gefunden.</td></tr>}
+              {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state">Keine Items gefunden.</td></tr>}
             </tbody>
           </table>
         </div>
