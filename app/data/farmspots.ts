@@ -31,4 +31,48 @@ export const farmSpots: FarmSpot[] = [
   { id:"dreamfoil", zone:"Several zones", continent:"Kalimdor & Eastern Kingdoms", minLevel:270, maxLevel:270, kind:"gather", profession:"Herbalism", skill:270, mobs:[{name:"Dreamfoil",minLevel:270,maxLevel:270,drops:[{item:"Dreamfoil",chance:100,quantity:2}]}], zones:["Azshara","Eastern Plaguelands","Un'Goro Crater","Felwood","Burning Steppes"], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung", note:"Yield per successful herb node; not spawn probability." },
   { id:"elder-shardtooth", zone:"Winterspring", continent:"Kalimdor", minLevel:57, maxLevel:58, kind:"skin", profession:"Skinning", mobs:[{name:"Elder Shardtooth",minLevel:57,maxLevel:58,drops:[{item:"Rugged Leather",chance:64.2},{item:"Warbear Leather",chance:20.4}]}], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung" },
   { id:"diseased-grizzly", zone:"Western & Eastern Plaguelands", continent:"Eastern Kingdoms", minLevel:55, maxLevel:56, kind:"skin", profession:"Skinning", mobs:[{name:"Diseased Grizzly",minLevel:55,maxLevel:56,drops:[{item:"Rugged Leather",chance:65.4},{item:"Warbear Leather",chance:18.8}]}], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung" }
+
+  { id:"redridge-murlocs-condors", zone:"Redridge Mountains", continent:"Eastern Kingdoms", minLevel:15, maxLevel:26, kind:"mob", mobs:[
+    {name:"Dire Condor",minLevel:18,maxLevel:19,drops:[{item:"Tough Condor Meat",chance:35.1},{item:"Small Egg",chance:66.8}]},
+    {name:"Great Goretusk",minLevel:16,maxLevel:17,drops:[{item:"Chunk of Boar Meat",chance:77.2,quantity:1.5},{item:"Goretusk Liver",chance:37}]},
+    {name:"Shadowhide Darkweaver",minLevel:25,maxLevel:26,drops:[{item:"Wool Cloth",chance:23.9,quantity:1.5},{item:"Aquamarine",chance:2.4}]},
+    {name:"Murloc Flesheater",minLevel:18,maxLevel:19,drops:[{item:"Sweet Nectar",chance:15.5},{item:"Murloc Eye",chance:36.3}]},
+    {name:"Murloc Tidecaller",minLevel:19,maxLevel:20,drops:[{item:"Murloc Eye",chance:37.6},{item:"Slimy Murloc Scale",chance:18.1}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Mehrere verkäufliche Drops laut Umbral-Auswertung." },
+  { id:"arathi-elemental-exiles", zone:"Arathi Highlands", continent:"Eastern Kingdoms", minLevel:32, maxLevel:39, kind:"mob", mobs:[
+    {name:"Thundering Exile",minLevel:38,maxLevel:39,drops:[{item:"Elemental Air",chance:26.4},{item:"Thundering Charm",chance:50}]},
+    {name:"Cresting Exile",minLevel:38,maxLevel:39,drops:[{item:"Cresting Charm",chance:50.1},{item:"Enchanted Water",chance:58.2,quantity:3}]},
+    {name:"Burning Exile",minLevel:38,maxLevel:39,drops:[{item:"Elemental Fire",chance:15.9},{item:"Burning Charm",chance:47}]},
+    {name:"Rumbling Exile",minLevel:38,maxLevel:39,drops:[{item:"Elemental Earth",chance:11.1},{item:"Deeprock Salt",chance:22.6}]},
+    {name:"Plains Creeper",minLevel:32,maxLevel:33,drops:[{item:"Spider's Silk",chance:18.8},{item:"Thick Spider's Silk",chance:10.6}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Elementar-Exiles für Elementar-Essenzen und Charms." },
+  { id:"dustwallow-searing-hatchlings", zone:"Dustwallow Marsh", continent:"Kalimdor", minLevel:35, maxLevel:45, kind:"mob", mobs:[
+    {name:"Searing Hatchling",minLevel:41,maxLevel:42,drops:[{item:"Small Flame Sac",chance:13.2},{item:"Wicked Claw",chance:2}]},
+    {name:"Searing Whelp",minLevel:42,maxLevel:43,drops:[{item:"Small Flame Sac",chance:12.9},{item:"Wicked Claw",chance:2.8}]},
+    {name:"Bloodfen Screecher",minLevel:36,maxLevel:37,drops:[{item:"Raptor Flesh",chance:52.3},{item:"Raptor Hide",chance:53.3}]},
+    {name:"Bloodfen Raptor",minLevel:35,maxLevel:36,drops:[{item:"Raptor Flesh",chance:51.5},{item:"Raptor Hide",chance:52.7}]},
+    {name:"Bloodfen Lashtail",minLevel:40,maxLevel:41,drops:[{item:"Raptor Flesh",chance:49.9},{item:"Raptor Hide",chance:51.1}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Searing-Whelps für Small Flame Sac; Raptoren für Fleisch und Häute." },
+  { id:"swamp-sorrows-spiders-whelps", zone:"Swamp of Sorrows", continent:"Eastern Kingdoms", minLevel:35, maxLevel:45, kind:"mob", mobs:[
+    {name:"Deathstrike Tarantula",minLevel:40,maxLevel:41,drops:[{item:"Thick Spider's Silk",chance:20.1},{item:"Shadow Silk",chance:9.6}]},
+    {name:"Swampwalker",minLevel:38,maxLevel:39,drops:[{item:"Formula: Enchant Gloves - Advanced Herbalism",chance:2.1},{item:"Wintersbite",chance:2.1}]},
+    {name:"Dreaming Whelp",minLevel:35,maxLevel:36,drops:[{item:"Small Flame Sac",chance:10.3},{item:"Wicked Claw",chance:1}]},
+    {name:"Tangled Horror",minLevel:40,maxLevel:41,drops:[{item:"Formula: Enchant Gloves - Advanced Herbalism",chance:1.8},{item:"Wintersbite",chance:1.9}]},
+    {name:"Monstrous Crawler",minLevel:43,maxLevel:44,drops:[{item:"Tender Crab Meat",chance:37.7,quantity:2}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Farm für Spinnenseide, Wintersbite, Flammensäcke und Verzauberungsformeln." },
+  { id:"tanaris-vortex-wastewander", zone:"Tanaris", continent:"Kalimdor", minLevel:40, maxLevel:50, kind:"mob", mobs:[
+    {name:"Gusting Vortex",minLevel:43,maxLevel:45,drops:[{item:"Breath of Wind",chance:83.8},{item:"Elemental Air",chance:15.8}]},
+    {name:"Wastewander Assassin",minLevel:44,maxLevel:45,drops:[{item:"Mageweave Cloth",chance:24.5,quantity:1.5},{item:"Pattern: Tough Scorpid Helm",chance:6.2}]},
+    {name:"Wastewander Rogue",minLevel:43,maxLevel:44,drops:[{item:"Mageweave Cloth",chance:23.9,quantity:1.5},{item:"Pattern: Tough Scorpid Leggings",chance:6.3}]},
+    {name:"Rabid Blisterpaw",minLevel:47,maxLevel:48,drops:[{item:"Mystery Meat",chance:44.4},{item:"Red Wolf Meat",chance:42.5}]},
+    {name:"Blisterpaw Hyena",minLevel:44,maxLevel:45,drops:[{item:"Mystery Meat",chance:43.8},{item:"Red Wolf Meat",chance:44.4}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Gusting Vortex für Breath of Wind und Elemental Air; Wastewander für Mageweave Cloth und Rezepte." },
+  { id:"searing-gorge-elementals-spiders", zone:"Searing Gorge", continent:"Eastern Kingdoms", minLevel:45, maxLevel:50, kind:"mob", mobs:[
+    {name:"Greater Lava Spider",minLevel:47,maxLevel:49,drops:[{item:"Ironweb Spider Silk",chance:8.8},{item:"Thick Spider's Silk",chance:23.1}]},
+    {name:"Searing Lava Spider",minLevel:45,maxLevel:47,drops:[{item:"Ironweb Spider Silk",chance:6.8},{item:"Thick Spider's Silk",chance:23.2}]},
+    {name:"Inferno Elemental",minLevel:47,maxLevel:49,drops:[{item:"Heart of Fire",chance:7.1},{item:"Elemental Fire",chance:8.5}]},
+    {name:"Blazing Elemental",minLevel:45,maxLevel:47,drops:[{item:"Heart of Fire",chance:5.9},{item:"Elemental Fire",chance:8.8}]},
+    {name:"Magma Elemental",minLevel:46,maxLevel:48,drops:[{item:"Heart of Fire",chance:4.7},{item:"Elemental Fire",chance:8.1}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Farm für Spinnenseide oder Elementar-Feuer." }
+
 ];
