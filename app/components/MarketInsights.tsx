@@ -95,7 +95,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     const q=farmSearch.toLowerCase();
     const matchesText=!q||spot.zone.toLowerCase().includes(q)||spot.mobs.some(m=>m.name.toLowerCase().includes(q)||m.drops.some(d=>d.item.toLowerCase().includes(q)));
     const band=farmLevel==="all"?null:farmLevel.split("-").map(Number);
-    const matchesLevel=!band||(farmLevel==="300"?spot.minLevel===300:spot.minLevel<=band[1]&&spot.maxLevel>=band[0]);
+    const matchesLevel=farmLevel==="all"||(farmLevel==="professions"?(spot.kind==="gather"||spot.kind==="skin"):farmLevel==="300"?spot.minLevel===300:!!band&&spot.minLevel<=band[1]&&spot.maxLevel>=band[0]);
     const matchesKind=farmKind==="all"||spot.kind===farmKind;
     return matchesText&&matchesLevel&&matchesKind;
   });
@@ -159,7 +159,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <div className="farmdb-intro"><div><h3><MapPin size={17}/> Farmspot-Datenbank · WoW Forever</h3><p>Erste kuratierte Einträge aus dem Umbral-Market-Goldguide. Die Dropwerte sind Schätzungen und können vom tatsächlichen Forever-Loot abweichen.</p></div><a href="https://umbralmarket.com/forever/gold/farming-spots" target="_blank" rel="noreferrer">Vollständige Gebietsliste ↗</a></div>
       <div className="farmdb-filters">
         <label><Search size={14}/><input value={farmSearch} onChange={e=>setFarmSearch(e.target.value)} placeholder="Gebiet, Mob oder Item suchen…"/></label>
-        <select value={farmLevel} onChange={e=>setFarmLevel(e.target.value)}><option value="all">Alle Stufen</option><option value="1-20">Level 1–20</option><option value="20-40">Level 20–40</option><option value="40-50">Level 40–50</option><option value="50-60">Level 50–60</option><option value="60-60">Level 60</option><option value="300">Berufe 300</option></select>
+        <select value={farmLevel} onChange={e=>setFarmLevel(e.target.value)}><option value="all">Alle Stufen</option><option value="1-20">Level 1–20</option><option value="20-40">Level 20–40</option><option value="40-50">Level 40–50</option><option value="50-60">Level 50–60</option><option value="professions">Berufe & Sammeln</option></select>
         <select value={farmKind} onChange={e=>setFarmKind(e.target.value)}><option value="all">Alle Farmarten</option><option value="mob">Mobs töten</option><option value="gather">Sammeln</option><option value="skin">Kürschnern</option></select>
       </div>
       <div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className="farmdb-card" key={spot.id}>
