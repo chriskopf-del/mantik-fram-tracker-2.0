@@ -74,5 +74,37 @@ export const farmSpots: FarmSpot[] = [
     {name:"Blazing Elemental",minLevel:45,maxLevel:47,drops:[{item:"Heart of Fire",chance:5.9},{item:"Elemental Fire",chance:8.8}]},
     {name:"Magma Elemental",minLevel:46,maxLevel:48,drops:[{item:"Heart of Fire",chance:4.7},{item:"Elemental Fire",chance:8.1}]}
   ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Farm für Spinnenseide oder Elementar-Feuer." }
+  ,
+  { id:"durotar-boars-scorpids", zone:"Durotar", continent:"Kalimdor", minLevel:5, maxLevel:11, kind:"mob", mobs:[
+    {name:"Elder Mottled Boar",minLevel:8,maxLevel:9,drops:[{item:"Chunk of Boar Meat",chance:82.4,quantity:1.5},{item:"Malachite",chance:1.3}]},
+    {name:"Dire Mottled Boar",minLevel:6,maxLevel:7,drops:[{item:"Chunk of Boar Meat",chance:97.7},{item:"Malachite",chance:1.3}]},
+    {name:"Dreadmaw Crocolisk",minLevel:9,maxLevel:11,drops:[{item:"Crocolisk Meat",chance:41.4},{item:"Tigerseye",chance:0.5}]},
+    {name:"Clattering Scorpid",minLevel:5,maxLevel:6,drops:[{item:"Scorpid Stinger",chance:71.7},{item:"Copper Ore",chance:0.7}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Frühe Farmroute für Fleisch, Stacheln und gelegentliche Erze." },
+  { id:"teldrassil-owls-furbolgs", zone:"Teldrassil", continent:"Kalimdor", minLevel:5, maxLevel:8, kind:"mob", mobs:[
+    {name:"Strigid Screecher",minLevel:7,maxLevel:8,drops:[{item:"Small Egg",chance:59.3,quantity:1.5},{item:"Leg Meat",chance:7.4}]},
+    {name:"Strigid Owl",minLevel:5,maxLevel:6,drops:[{item:"Small Egg",chance:57.7,quantity:1.5},{item:"Leg Meat",chance:8.2}]},
+    {name:"Gnarlpine Defender",minLevel:7,maxLevel:8,drops:[{item:"Linen Cloth",chance:29.1,quantity:1.5},{item:"Shiny Red Apple",chance:8,quantity:2}]},
+    {name:"Webwood Venomfang",minLevel:7,maxLevel:8,drops:[{item:"Small Spider Leg",chance:63.7,quantity:1.5},{item:"Tigerseye",chance:0.5}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Eier, Leinenstoff und Kochzutaten im Startgebiet." },
+  { id:"loch-modan-boars-buzzards", zone:"Loch Modan", continent:"Eastern Kingdoms", minLevel:10, maxLevel:19, kind:"mob", mobs:[
+    {name:"Mountain Buzzard",minLevel:15,maxLevel:16,drops:[{item:"Small Egg",chance:70.7},{item:"Copper Ore",chance:0.7}]},
+    {name:"Mangy Mountain Boar",minLevel:14,maxLevel:15,drops:[{item:"Chunk of Boar Meat",chance:81.9,quantity:1.5},{item:"Boar Ribs",chance:30.7}]},
+    {name:"Elder Mountain Boar",minLevel:16,maxLevel:17,drops:[{item:"Chunk of Boar Meat",chance:78,quantity:1.5},{item:"Boar Ribs",chance:33.7}]},
+    {name:"Dark Iron Insurgent",minLevel:18,maxLevel:19,drops:[{item:"Wool Cloth",chance:20.5,quantity:1.5},{item:"Linen Cloth",chance:19,quantity:2}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Fleisch, Eier und Stoffe; auch als frühe Kürschner-Route interessant." },
+  { id:"silverpine-worgs-frenzies", zone:"Silverpine Forest", continent:"Eastern Kingdoms", minLevel:10, maxLevel:17, kind:"mob", mobs:[
+    {name:"Lake Frenzy",minLevel:15,maxLevel:16,drops:[{item:"Soft Frenzy Flesh",chance:51.9},{item:"Stranglekelp",chance:0.6}]},
+    {name:"Reef Frenzy",minLevel:14,maxLevel:15,drops:[{item:"Soft Frenzy Flesh",chance:45.5},{item:"Stranglekelp",chance:2.6,quantity:5}]},
+    {name:"Bloodsnout Worg",minLevel:16,maxLevel:17,drops:[{item:"Stringy Wolf Meat",chance:81.7,quantity:1.5},{item:"Discolored Worg Heart",chance:46.4}]},
+    {name:"Worg",minLevel:10,maxLevel:11,drops:[{item:"Stringy Wolf Meat",chance:87.1},{item:"Discolored Worg Heart",chance:38.9}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Fleisch und Worgherzen; einzelne Wassermobs liefern zusätzlich Stranglekelp." },
+  { id:"thousand-needles-elementals", zone:"Thousand Needles", continent:"Kalimdor", minLevel:27, maxLevel:34, kind:"mob", mobs:[
+    {name:"Swirling Vortex",minLevel:33,maxLevel:34,drops:[{item:"Elemental Air",chance:80,quantity:50},{item:"Jade",chance:1.5}]},
+    {name:"Thundering Boulderkin",minLevel:28,maxLevel:29,drops:[{item:"Elemental Earth",chance:5.7,quantity:2},{item:"Heavy Stone",chance:26.7,quantity:1.5}]},
+    {name:"Scalding Elemental",minLevel:28,maxLevel:29,drops:[{item:"Bubbling Water",chance:88.2,quantity:2},{item:"Elemental Water",chance:11.5}]},
+    {name:"Boiling Elemental",minLevel:27,maxLevel:28,drops:[{item:"Bubbling Water",chance:88.8,quantity:2},{item:"Elemental Water",chance:9.9}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Elementar-Farm für Luft, Erde und Wasser." }
+
 
 ];
