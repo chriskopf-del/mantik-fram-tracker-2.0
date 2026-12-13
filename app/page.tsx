@@ -13,7 +13,7 @@ type MarketItem = {
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
 
 const gold = (copper: number) => copper > 0
-  ? (copper / 10000).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " G"
+  ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
   : "—";
 const scanTime = (stamp: number) => stamp
   ? new Date(stamp * 1000).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
