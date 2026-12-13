@@ -134,9 +134,9 @@ export default function Home() {
           
           <div className="sort-tabs" role="group" aria-label="Sortierung">
             <span className="sort-label"><ArrowUpDown size={14} /> SORTIEREN:</span>
-            <button type="button" className={sort === "market" ? "active" : ""} onClick={() => setSort("market")}>Marktwert</button>
-            <button type="button" className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Niedrigster Preis</button>
-            <button type="button" className={sort === "name" ? "active" : ""} onClick={() => setSort("name")}>Name</button>
+            <button type="button" aria-pressed={sort === "market"} className={sort === "market" ? "active" : ""} onClick={() => setSort("market")}>Marktwert</button>
+            <button type="button" aria-pressed={sort === "price"} className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Niedrigster Preis</button>
+            <button type="button" aria-pressed={sort === "name"} className={sort === "name" ? "active" : ""} onClick={() => setSort("name")}>Name</button>
           </div>
         </div>
         <div className="table-wrap">
