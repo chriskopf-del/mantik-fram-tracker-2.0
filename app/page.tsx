@@ -64,6 +64,7 @@ export default function Home() {
     );
     return filtered.sort((a, b) => sort === "name"
       ? a.name.localeCompare(b.name, "de")
+      : sort === "trend" ? b.change24h - a.change24h
       : view === "ranking" ? (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)
       : sort === "price" ? a.minPrice - b.minPrice : b.marketPrice - a.marketPrice
     );
@@ -140,6 +141,7 @@ export default function Home() {
             <button type="button" aria-pressed={sort === "market"} className={sort === "market" ? "active" : ""} onClick={() => setSort("market")}>Marktwert</button>
             <button type="button" aria-pressed={sort === "price"} className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Niedrigster Preis</button>
             <button type="button" aria-pressed={sort === "name"} className={sort === "name" ? "active" : ""} onClick={() => setSort("name")}>Name</button>
+            <button type="button" aria-pressed={sort === "trend"} className={sort === "trend" ? "active" : ""} onClick={() => setSort("trend")}>24h-Trend</button>
           </div>
         </div>
         <div className="table-wrap">
