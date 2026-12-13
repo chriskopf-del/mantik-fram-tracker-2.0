@@ -42,6 +42,7 @@ export default function Home() {
   const [reload, setReload] = useState(0);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   const [priceHistory, setPriceHistory] = useState<PriceHistory>({});
+  const [loadedMarketKey, setLoadedMarketKey] = useState("");
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export default function Home() {
         if (!response.ok) throw new Error(result.error || "Marktdaten konnten nicht geladen werden.");
         if (active) {
           setData(result);
+          setLoadedMarketKey(market + "-" + faction);
           setLastFetchedAt(Date.now());
         }
       } catch (err) {
@@ -178,7 +180,7 @@ export default function Home() {
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
               ))}
-              {loading && <tr><td colSpan={view === "ranking" ? 7 : 6} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
+              {loading && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
               {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 7 : 6} className="empty-state">Keine Items gefunden.</td></tr>}
             </tbody>
           </table>
