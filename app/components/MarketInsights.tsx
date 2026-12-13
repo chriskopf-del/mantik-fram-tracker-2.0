@@ -67,6 +67,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [craftBatch,setCraftBatch]=useState("1");
   const [craftFee,setCraftFee]=useState("5");
   const [craftOutputPrice,setCraftOutputPrice]=useState("");
+  const [craftItemSearch,setCraftItemSearch]=useState("");
   const [craftMaterials,setCraftMaterials]=useState<{id:string;quantity:string}[]>([{id:"",quantity:"1"}]);
 
   useEffect(()=>{
@@ -146,6 +147,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
 
   const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
   const craftOutput=items.find(i=>i.id===Number(craftOutputId));
+  const filteredCraftItems=items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())&&(!craftItemSearch.trim()||i.name.toLocaleLowerCase().includes(craftItemSearch.trim().toLocaleLowerCase())||(i.nameEn||"").toLocaleLowerCase().includes(craftItemSearch.trim().toLocaleLowerCase())));
   const selectedRecipe=recipes.find(r=>r.recipeId===Number(craftRecipeId));
   const missingRecipeMaterials=selectedRecipe?.materials.filter(m=>!items.some(i=>i.id===m.id))||[];
   const loadRecipe=(id:string)=>{setCraftRecipeId(id);const recipe=recipes.find(r=>r.recipeId===Number(id));if(!recipe)return;setCraftOutputId(String(recipe.outputId));setCraftOutputPrice("");setCraftMaterials(recipe.materials.map(m=>({id:items.some(i=>i.id===m.id)?String(m.id):"",quantity:String(m.quantity)})));};
@@ -217,8 +219,9 @@ export default function MarketInsights({items,realm,faction}:Props) {
 
     {tab==="crafting"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Wähle aus 1.573 WoW-Forever-Rezepten. Ausgabe und Reagenzien werden automatisch geladen; die Preise stammen aus dem aktuellen Umbral-Markt.</p></div></div>
-      <div className="tool-form craft-form">\n        <label>Rezept aus WoWhead-Datenbank<select value={craftRecipeId} onChange={e=>loadRecipe(e.target.value)}><option value="">Rezept auswählen oder manuell kalkulieren</option>{recipes.slice().sort((a,b)=>a.recipeName.localeCompare(b.recipeName)).map(r=><option key={r.recipeId} value={r.recipeId}>{r.recipeName} → {r.outputName}</option>)}</select></label>
-        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{selectedRecipe&&!items.some(i=>i.id===selectedRecipe.outputId)&&<option value={selectedRecipe.outputId}>{selectedRecipe.outputName} · kein Marktpreis</option>}{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+      <div className="tool-form craft-form">\n        <label className="craft-item-search">Items suchen (Ausgabe & Materialien)<input type="search" value={craftItemSearch} onChange={e=>setCraftItemSearch(e.target.value)} placeholder="Itemname auf Deutsch oder Englisch eingeben…"/></label>
+        <label>Rezept aus WoWhead-Datenbank<select value={craftRecipeId} onChange={e=>loadRecipe(e.target.value)}><option value="">Rezept auswählen oder manuell kalkulieren</option>{recipes.slice().sort((a,b)=>a.recipeName.localeCompare(b.recipeName)).map(r=><option key={r.recipeId} value={r.recipeId}>{r.recipeName} → {r.outputName}</option>)}</select></label>
+        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{selectedRecipe&&!items.some(i=>i.id===selectedRecipe.outputId)&&<option value={selectedRecipe.outputId}>{selectedRecipe.outputName} · kein Marktpreis</option>}{filteredCraftItems.map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}{craftOutputId&&!filteredCraftItems.some(i=>String(i.id)===craftOutputId)&&craftOutput&&<option value={craftOutput.id}>{craftOutput.name} · {fmt(craftOutput.marketPrice)}</option>}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
         <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
       </div>
@@ -227,7 +230,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <div className="craft-materials">
         <div className="tool-row"><div><h3>Materialien pro Herstellung</h3><p>Wähle jedes Material aus den geladenen Marktdaten und trage die benötigte Menge ein.</p></div><button onClick={addCraftMaterial}><Plus size={15}/> Material hinzufügen</button></div>
         {craftMaterials.map((row,index)=><div className="craft-material-row" key={index}>
-          <label>Material<select value={row.id} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,id:e.target.value}:entry))}><option value="">Material auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+          <label>Material<select value={row.id} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,id:e.target.value}:entry))}><option value="">Material auswählen</option>{filteredCraftItems.map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}{row.id&&!filteredCraftItems.some(i=>String(i.id)===row.id)&&items.find(i=>String(i.id)===row.id)&&<option value={row.id}>{items.find(i=>String(i.id)===row.id)?.name} · {fmt(items.find(i=>String(i.id)===row.id)?.marketPrice||0)}</option>}</select></label>
           <label>Menge<input type="number" min="0.01" step="0.01" value={row.quantity} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,quantity:e.target.value}:entry))}/></label>
           <strong>{fmt(craftMaterialRows[index]?.cost||0)} / Herstellung</strong>
           <button onClick={()=>setCraftMaterials(old=>old.length>1?old.filter((_,i)=>i!==index):[{id:"",quantity:"1"}])} aria-label="Material entfernen"><Trash2 size={15}/></button>
