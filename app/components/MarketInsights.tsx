@@ -208,7 +208,8 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
         <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
       </div>
-      {selectedRecipe&&<p className="tool-note">Rezeptdaten: {selectedRecipe.recipeName} · Ausgabe: {selectedRecipe.outputName} · <a href={selectedRecipe.source} target="_blank" rel="noreferrer">Quelle öffnen ↗</a>{missingRecipeMaterials.length>0&&` · ${missingRecipeMaterials.length} Material(ien) sind im aktuell geladenen Markt nicht verfügbar und müssen manuell ausgewählt werden.`}</p>}\n      <div className="craft-materials">
+      {selectedRecipe&&<p className="tool-note">Rezeptdaten: {selectedRecipe.recipeName} · Ausgabe: {selectedRecipe.outputName} · <a href={selectedRecipe.source} target="_blank" rel="noreferrer">Quelle öffnen ↗</a>{missingRecipeMaterials.length>0&&` · ${missingRecipeMaterials.length} Material(ien) sind im aktuell geladenen Markt nicht verfügbar und müssen manuell ausgewählt werden.`}</p>}
+      <div className="craft-materials">
         <div className="tool-row"><div><h3>Materialien pro Herstellung</h3><p>Wähle jedes Material aus den geladenen Marktdaten und trage die benötigte Menge ein.</p></div><button onClick={addCraftMaterial}><Plus size={15}/> Material hinzufügen</button></div>
         {craftMaterials.map((row,index)=><div className="craft-material-row" key={index}>
           <label>Material<select value={row.id} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,id:e.target.value}:entry))}><option value="">Material auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
