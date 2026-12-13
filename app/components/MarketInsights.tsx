@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
-import { farmSpots } from "../data/farmspots";
+import { farmSpots, farmAreas } from "../data/farmspots";
 
 type Item = { id:number; name:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string };
@@ -171,6 +171,13 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <div className="farmdb-source"><span>{spot.evidence}</span><a href={spot.source} target="_blank" rel="noreferrer">{spot.sourceLabel} ↗</a></div>
       </article>)}</div>
       {!visibleFarmSpots.length&&<div className="tool-empty"><MapPin size={24}/><strong>Keine passenden Farmspots</strong><span>Ändere Suche oder Filter.</span></div>}
+      <div className="farmarea-index">
+        <div className="farmarea-heading"><div><h3>Gebiets- & Instanzenindex</h3><p>44 Gebiete · 29 Dungeons · 3 Raids</p></div><a href="https://theforeverera.com/en/map/" target="_blank" rel="noreferrer">Interaktive Forever-Karte ↗</a></div>
+        <div className="farmarea-columns">
+          {(["Kalimdor","Eastern Kingdoms","Other"] as const).map(continent=><div className="farmarea-column" key={continent}><h4>{continent==="Other"?"Weitere Gebiete":continent}</h4>{farmAreas.filter(a=>a.continent===continent).map(area=><div className="farmarea-row" key={area.id}><span>{area.name}</span><small>{area.type==="zone"?"Gebiet":area.type==="dungeon"?"Dungeon":"Raid"}{area.minLevel&&area.maxLevel?" · "+area.minLevel+"–"+area.maxLevel:""}</small></div>)}</div>)}
+        </div>
+        <p className="tool-note">Der Index zeigt die auf der Forever-Karte dokumentierten Orte. Ein Index-Eintrag bedeutet noch nicht, dass dort bereits konkrete Drops oder Routen verifiziert sind.</p>
+      </div>
       <p className="tool-note">Datenbasis: Umbral Market. Werte sind Schätzungen aus der Quelle, keine garantierten Dropchancen. Aktuelle Auktionshauspreise werden nur angezeigt, wenn ein Itemname exakt mit dem geladenen Markt-Datensatz übereinstimmt. Die Datenbank wird schrittweise erweitert.</p>
     </div>}
 
