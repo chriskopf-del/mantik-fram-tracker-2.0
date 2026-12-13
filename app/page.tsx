@@ -15,6 +15,7 @@ type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: 
 const gold = (copper: number) => copper > 0
   ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
   : "—";
+const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) <= 500;
 const scanTime = (stamp: number) => stamp
   ? new Date(stamp * 1000).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
   : "Noch nicht synchronisiert";
@@ -68,7 +69,7 @@ export default function Home() {
     });
     return filtered.sort((a, b) => sort === "name"
       ? a.name.localeCompare(b.name, "de")
-      : sort === "trend" ? b.change24h - a.change24h
+      : sort === "trend" ? Number(hasReliableTrend(b)) - Number(hasReliableTrend(a)) || (hasReliableTrend(b) ? b.change24h - a.change24h : 0)
       : view === "ranking" ? (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)
       : sort === "price" ? a.minPrice - b.minPrice : b.marketPrice - a.marketPrice
     );
@@ -123,7 +124,7 @@ export default function Home() {
 
       <section className="stats-grid">
         <article className="stat-card"><div className="stat-icon gold"><Coins size={18} /></div><div><span>TOP ITEM MARKTWERT</span><strong>{loading ? "…" : gold(best?.marketPrice || 0)}</strong><small>{best?.name || "Höchster Marktwert"}</small></div></article>
-        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best?.change24h ? (best.change24h > 0 ? "+" : "") + best.change24h.toLocaleString("de-DE") + "%" : "—"}</strong><small>24h beim Top-Item</small></div></article>
+        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && hasReliableTrend(best) && best.change24h !== 0 ? (best.change24h > 0 ? "+" : "") + best.change24h.toLocaleString("de-DE") + "%" : "—"}</strong><small>24h beim Top-Item</small></div></article>
         <article className="stat-card"><div className="stat-icon purple"><Package size={18} /></div><div><span>ITEMS IM MARKT</span><strong>{loading ? "…" : (data?.items.length || 0).toLocaleString("de-DE")}</strong><small>Unterschiedliche Items</small></div></article>
         <article className="stat-card"><div className="stat-icon red"><Swords size={18} /></div><div><span>ANGEBOTE</span><strong>{loading ? "…" : listingCount.toLocaleString("de-DE")}</strong><small>Auktionen im Markt</small></div></article>
       </section>
@@ -162,7 +163,7 @@ export default function Home() {
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
-                  <td className={item.change24h > 0 ? "trend-up" : item.change24h < 0 ? "trend-down" : "muted"}>{item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
+                  <td className={!hasReliableTrend(item) || !item.change24h ? "muted" : item.change24h > 0 ? "trend-up" : "trend-down"}>{hasReliableTrend(item) && item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
