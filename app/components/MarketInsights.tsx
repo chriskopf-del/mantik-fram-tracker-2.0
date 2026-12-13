@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Clock3, Pickaxe, Database, ChartLine } from "lucide-react";
+import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown } from "lucide-react";
 
 type Item = { id:number; name:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string };
@@ -111,8 +111,12 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["watch","Favoriten & Alarme"],["farms","Farmspots"],["drops","Drop-Datenbank"]] as const;
 
-  return <section className="tools-card">
-    <div className="tools-heading"><div><div className="section-kicker">MARKTANALYSE & FARMING</div><h2>Deine Werkzeuge</h2><p>Persönliche Daten werden in diesem Browser gespeichert.</p></div></div>
+  return <details className="tools-card">
+    <summary className="tools-summary">
+      <div><div className="section-kicker">MARKTANALYSE & FARMING</div><strong>Deine Werkzeuge</strong><small>Preisentwicklung, Marktbewegung, Favoriten, Farmspots & Drops</small></div>
+      <ChevronDown className="tools-chevron" size={18}/>
+    </summary>
+    <div className="tools-inner">
     <nav className="tools-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}>{label}</button>)}</nav>
 
     {tab==="history"&&<div className="tool-content">
@@ -153,5 +157,6 @@ export default function MarketInsights({items,realm,faction}:Props) {
       {!drops.length&&<div className="tool-empty"><Database size={24}/><strong>Noch keine Drop-Daten</strong><span>Es werden keine Dropchancen erfunden. Füge eigene Beobachtungen hinzu.</span></div>}
       <p className="tool-note">Dropchancen sind nur so zuverlässig wie die zugrunde liegende Stichprobe. Eigene Einträge sind nicht automatisch verifiziert.</p>
     </div>}
-  </section>;
+    </div>
+  </details>;
 }
