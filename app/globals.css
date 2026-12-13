@@ -30,3 +30,14 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .sort-tabs button:hover { color:#edf0f4; background:#1b222c; }
 .sort-tabs button.active { background:#272219; color:var(--gold); border-color:#5a4729; }
 @media (max-width:800px) { .sort-tabs { width:100%; } .sort-label { width:100%; padding:5px 8px; } .sort-tabs button { flex:1; } }
+
+
+.view-tabs { display:flex; gap:7px; padding:0 25px 16px; }
+.view-tabs button { border:1px solid var(--line); background:#0d1117; color:#929ba7; padding:9px 14px; border-radius:6px; font-size:11px; font-weight:700; }
+.view-tabs button:hover { color:#edf0f4; border-color:#465160; }
+.view-tabs button.active { background:#272219; color:var(--gold); border-color:#5a4729; }
+.item-icon-image { width:34px; height:34px; flex:0 0 34px; object-fit:cover; border:1px solid #4d442f; border-radius:6px; background:#201c16; }
+.rank-number { min-width:30px; color:var(--gold); font:11px 'DM Mono',monospace; font-weight:700; }
+.ranking-value { color:#e2c17c; font-weight:700; }
+.ranking-value small { display:block; margin-top:3px; color:#74808d; font-size:9px; font-weight:400; }
+@media (max-width:800px) { .view-tabs { padding:0 16px 14px; } .view-tabs button { flex:1; } }
