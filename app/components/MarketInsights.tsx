@@ -212,7 +212,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         </div>
         <p className="tool-note">Der Index zeigt die auf der Forever-Karte dokumentierten Orte. Ein Index-Eintrag bedeutet noch nicht, dass dort bereits konkrete Drops oder Routen verifiziert sind.</p>
       </div>
-      <p className="tool-note">Datenbasis: Umbral Market. Werte sind Schätzungen aus der Quelle, keine garantierten Dropchancen. Aktuelle Auktionshauspreise werden nur angezeigt, wenn ein Itemname exakt mit dem geladenen Markt-Datensatz übereinstimmt. Die Datenbank wird schrittweise erweitert.</p>
+      <p className="tool-note">Datenbasis: Umbral Market. Werte sind Schätzungen aus der Quelle, keine garantierten Dropchancen. Aktuelle Auktionshauspreise werden anhand deutscher und englischer Itemnamen zugeordnet. Die Datenbank wird schrittweise erweitert.</p>
     </div>}
 
     {tab==="potential"&&<div className="tool-content">
@@ -227,7 +227,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div>
       </article>)}</div>:<div className="tool-empty"><Pickaxe size={24}/><strong>Killrate eingeben</strong><span>Trage ein, wie viele Exemplare eines einzelnen Mobs du pro Stunde ungefähr tötest.</span></div>}
       {!farmPotential.length&&<p className="tool-note">Für die hinterlegten Drops wurden in den aktuell geladenen Marktdaten keine passenden Itempreise gefunden.</p>}
-      <p className="tool-note">Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine Killrate. Dropchancen sind Umbral-Schätzungen; nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
+      <p className="tool-note">Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Für Bergbau sind noch keine konkreten Farmspots hinterlegt. Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine Killrate. Dropchancen sind Umbral-Schätzungen; nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
     </div>}
 
     {tab==="farms"&&<div className="tool-content">
