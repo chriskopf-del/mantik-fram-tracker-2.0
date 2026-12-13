@@ -27,6 +27,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
+  const [forceRefresh, setForceRefresh] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -34,10 +36,14 @@ export default function Home() {
       setLoading(true);
       setError("");
       try {
-        const response = await fetch("/api/market?realm=" + market + "&faction=" + faction);
+        const refreshParam = forceRefresh ? "&refresh=1" : "";
+        const response = await fetch("/api/market?realm=" + market + "&faction=" + faction + refreshParam);
         const result = await response.json() as MarketResponse;
         if (!response.ok) throw new Error(result.error || "Marktdaten konnten nicht geladen werden.");
-        if (active) setData(result);
+        if (active) {
+          setData(result);
+          setLastFetchedAt(Date.now());
+        }
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "Unbekannter Fehler");
       } finally {
@@ -45,9 +51,9 @@ export default function Home() {
       }
     };
     void load();
-    const timer = window.setInterval(() => void load(), 60 * 60 * 1000);
+    const timer = window.setInterval(() => void load(), 30 * 60 * 1000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [market, faction, reload]);
+  }, [market, faction, reload, forceRefresh]);
 
   const items = useMemo(() => {
     const filtered = (data?.items || []).filter((item) =>
@@ -83,7 +89,8 @@ export default function Home() {
         </div>
         <div className="hero-meta">
           <div className={error ? "live-pill offline-pill" : "live-pill"}><span className="status-dot" /> {error ? "API VERBINDUNG FEHLGESCHLAGEN" : loading ? "MARKTDATEN WERDEN GELADEN" : "MARKTDATEN VERBUNDEN"}</div>
-          <small>Letzter Marktscan: {scanTime(data?.ts || 0)}</small>
+          <small>Datenstand Quelle: {scanTime(data?.ts || 0)}</small>
+          <small>Zuletzt abgerufen: {lastFetchedAt ? new Date(lastFetchedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "Noch nicht abgerufen"}</small>
         </div>
       </section>
 
@@ -113,7 +120,7 @@ export default function Home() {
       <section className="content-card">
         <div className="content-heading">
           <div><div className="section-kicker">MARKTÜBERSICHT</div><h2>Items & Marktpotenzial</h2><p>Echte Auktionshausdaten aus WoW Forever. Preise in Gold.</p></div>
-          <button className="refresh-button" onClick={() => setReload((value) => value + 1)} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Aktualisieren"}</button>
+          <button className="refresh-button" onClick={() => { setForceRefresh(true); setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
