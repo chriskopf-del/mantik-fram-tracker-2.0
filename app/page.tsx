@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, ChevronDown, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, CircleHelp, SlidersHorizontal, LoaderCircle } from "lucide-react";
 
 type Market = "pve" | "pvp";
@@ -28,7 +28,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
-  const [forceRefresh, setForceRefresh] = useState(false);
+  const forceRefreshRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -36,7 +36,8 @@ export default function Home() {
       setLoading(true);
       setError("");
       try {
-        const refreshParam = forceRefresh ? "&refresh=1" : "";
+        const refreshParam = forceRefreshRef.current ? "&refresh=1" : "";
+        forceRefreshRef.current = false;
         const response = await fetch("/api/market?realm=" + market + "&faction=" + faction + refreshParam);
         const result = await response.json() as MarketResponse;
         if (!response.ok) throw new Error(result.error || "Marktdaten konnten nicht geladen werden.");
@@ -53,7 +54,7 @@ export default function Home() {
     void load();
     const timer = window.setInterval(() => void load(), 30 * 60 * 1000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [market, faction, reload, forceRefresh]);
+  }, [market, faction, reload]);
 
   const items = useMemo(() => {
     const filtered = (data?.items || []).filter((item) =>
@@ -120,7 +121,7 @@ export default function Home() {
       <section className="content-card">
         <div className="content-heading">
           <div><div className="section-kicker">MARKTÜBERSICHT</div><h2>Items & Marktpotenzial</h2><p>Echte Auktionshausdaten aus WoW Forever. Preise in Gold.</p></div>
-          <button className="refresh-button" onClick={() => { setForceRefresh(true); setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
+          <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
