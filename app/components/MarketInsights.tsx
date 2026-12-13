@@ -159,7 +159,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const pricedDropNames = new Set(allMobDrops.filter(drop=>items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item));
   const farmDropCoverage = pricedDropNames.size;
   const farmDropTotal = new Set(allMobDrops.map(drop=>drop.item)).size;
-  const unmatchedFarmDrops = [...new Set(allMobDrops.filter(drop=>!items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item))].sort((a,b)=>a.localeCompare(b,"en"));
+  const unmatchedFarmDrops = allMobDrops.filter(drop=>!items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item).filter((name,index,all)=>all.indexOf(name)===index).sort((a,b)=>a.localeCompare(b,"en"));
   const farmDropCoveragePercent = farmDropTotal ? Math.round(farmDropCoverage/farmDropTotal*100) : 0;
 
   const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
