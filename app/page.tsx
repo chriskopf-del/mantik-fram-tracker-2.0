@@ -25,6 +25,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("market");
   const [view, setView] = useState<"market" | "ranking">("market");
+  const [itemType, setItemType] = useState<"all" | "items" | "recipes">("all");
   const [data, setData] = useState<MarketResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -62,7 +63,8 @@ export default function Home() {
     const filtered = (data?.items || []).filter((item) => {
       const itemName = item.name.trim();
       const isRecipe = /^(rezept|recipe)\s*:/i.test(itemName);
-      return !isRecipe && itemName.toLowerCase().includes(query.toLowerCase());
+      const matchesType = view === "ranking" ? !isRecipe : itemType === "all" || (itemType === "recipes" ? isRecipe : !isRecipe);
+      return matchesType && itemName.toLowerCase().includes(query.toLowerCase());
     });
     return filtered.sort((a, b) => sort === "name"
       ? a.name.localeCompare(b.name, "de")
@@ -70,7 +72,7 @@ export default function Home() {
       : view === "ranking" ? (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)
       : sort === "price" ? a.minPrice - b.minPrice : b.marketPrice - a.marketPrice
     );
-  }, [data, query, sort, view]);
+  }, [data, query, sort, view, itemType]);
 
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
@@ -135,6 +137,11 @@ export default function Home() {
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
           <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Farm-Ranking</button>
         </div>
+        {view === "market" && <div className="view-tabs item-type-tabs" role="group" aria-label="Item-Typ">
+          <button type="button" className={itemType === "all" ? "active" : ""} onClick={() => setItemType("all")}>Alle Items</button>
+          <button type="button" className={itemType === "items" ? "active" : ""} onClick={() => setItemType("items")}>Normale Items</button>
+          <button type="button" className={itemType === "recipes" ? "active" : ""} onClick={() => setItemType("recipes")}>Rezepte</button>
+        </div>}
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
           
