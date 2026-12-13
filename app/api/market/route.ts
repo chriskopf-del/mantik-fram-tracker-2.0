@@ -90,10 +90,12 @@ export async function GET(request: Request) {
       }
     }
 
-    const items = Array.from(byItem.values()).map((item) => ({
-      ...item,
-      url: "https://umbralmarket.com/forever/item/" + item.id
-    })).sort((a, b) => b.marketPrice - a.marketPrice);
+    const items = Array.from(byItem.values())
+      .sort((a, b) => Number(b.marketPrice || 0) - Number(a.marketPrice || 0))
+      .map((item) => ({
+        ...item,
+        url: "https://umbralmarket.com/forever/item/" + item.id
+      }));
 
     return NextResponse.json({
       region: "eu",
