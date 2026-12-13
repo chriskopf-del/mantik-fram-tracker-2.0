@@ -24,6 +24,10 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [farmSearch,setFarmSearch]=useState("");
   const [farmLevel,setFarmLevel]=useState("all");
   const [farmKind,setFarmKind]=useState("all");
+  const [farmProfession,setFarmProfession]=useState("all");
+  const [farmAreaFilter,setFarmAreaFilter]=useState("");
+  const [expandedSpot,setExpandedSpot]=useState("");
+  const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
   const [hydratedKey,setHydratedKey]=useState<string|null>(null);
   const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
@@ -51,6 +55,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     setAlerts(read(storageKey+":alerts",[]));
     setFarms(read(storageKey+":farms",[]));
     setDrops(read(storageKey+":drops",[]));
+    setFarmFavorites(read(storageKey+":farm-favorites",[]));
     setHydratedKey(storageKey);
   },[storageKey]);
 
@@ -76,6 +81,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":alerts",JSON.stringify(alerts)); },[alerts,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farms",JSON.stringify(farms)); },[farms,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":drops",JSON.stringify(drops)); },[drops,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farm-favorites",JSON.stringify(farmFavorites)); },[farmFavorites,storageKey,hydratedKey]);
 
   useEffect(()=>{
     if(!items.length) return;
@@ -93,13 +99,17 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const movers=[...items].filter(i=>i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
+  const marketOpportunities=[...items].filter(i=>i.marketPrice>0).sort((a,b)=>((b.change24h>0?b.change24h:0)*Math.log1p(b.soldPerDay))-((a.change24h>0?a.change24h:0)*Math.log1p(a.soldPerDay))).slice(0,20);
+  const toggleFarmFavorite=(id:string)=>setFarmFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const visibleFarmSpots=farmSpots.filter(spot=>{
     const q=farmSearch.toLowerCase();
     const matchesText=!q||spot.zone.toLowerCase().includes(q)||spot.mobs.some(m=>m.name.toLowerCase().includes(q)||m.drops.some(d=>d.item.toLowerCase().includes(q)));
     const band=farmLevel==="all"?null:farmLevel.split("-").map(Number);
     const matchesLevel=farmLevel==="all"||(farmLevel==="professions"?(spot.kind==="gather"||spot.kind==="skin"):farmLevel==="300"?spot.minLevel===300:!!band&&spot.minLevel<=band[1]&&spot.maxLevel>=band[0]);
     const matchesKind=farmKind==="all"||spot.kind===farmKind;
-    return matchesText&&matchesLevel&&matchesKind;
+    const matchesProfession=farmProfession==="all"||(farmProfession==="Herbalism"&&spot.profession==="Herbalism")||(farmProfession==="Skinning"&&spot.profession==="Skinning")||(farmProfession==="Mining"&&spot.profession==="Mining");
+    const matchesArea=!farmAreaFilter||(farmAreaFilter==="__favorites__"?farmFavorites.includes(spot.id):spot.zone===farmAreaFilter||(spot.zones||[]).includes(farmAreaFilter));
+    return matchesText&&matchesLevel&&matchesKind&&matchesProfession&&matchesArea;
   });
 
   const farmKills = Number(farmKillsPerHour);
@@ -133,7 +143,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     setDropName("");setDropSource("");setDropPrice("");
   };
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -156,6 +166,15 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <p className="tool-note">Quelle: 24-Stunden-Veränderung von Umbral Market. Das sind Marktbewegungen, keine garantierten Gewinnchancen.</p>
     </div>}
 
+    {tab==="opportunities"&&<div className="tool-content">
+      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Items mit positivem 24h-Trend und tatsächlichen Verkäufen. Sortierung gewichtet Kursbewegung und Verkäufe pro Tag.</p></div></div>
+      <div className="opportunity-list">{marketOpportunities.map((item,index)=><div className="opportunity-row" key={item.id}>
+        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{item.name}</strong><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {item.quantity.toLocaleString("de-DE")} im Angebot</small></div>
+        <strong className={item.change24h>0?"trend-up":"muted"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}%</strong><strong>{fmt(item.marketPrice)}</strong><a href={item.url} target="_blank" rel="noreferrer">Markt ↗</a>
+      </div>)}</div>
+      <p className="tool-note">Das ist ein Beobachtungsfilter, keine Kauf- oder Gewinnempfehlung. Ein steigender Preis bei vielen Verkäufen kann auf Aktivität hindeuten; Gebühren, Preismanipulation und tatsächliche Verkaufserlöse sind nicht bekannt.</p>
+    </div>}
+
     {tab==="watch"&&<div className="tool-content">
       <h3><Star size={17}/> Favoriten</h3>
       <div className="watch-list">{favoriteItems.map(i=><div className="watch-row" key={i.id}><span>{i.name}</span><strong>{fmt(i.marketPrice)}</strong><button onClick={()=>toggleFavorite(i.id)} aria-label="Favorit entfernen"><Trash2 size={15}/></button><a href={i.url} target="_blank" rel="noreferrer">Item öffnen</a></div>)}{!favoriteItems.length&&<p className="tool-note">Noch keine Favoriten. Füge Items über die Auswahl unten hinzu.</p>}</div>
@@ -173,20 +192,23 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <label><Search size={14}/><input value={farmSearch} onChange={e=>setFarmSearch(e.target.value)} placeholder="Gebiet, Mob oder Item suchen…"/></label>
         <select value={farmLevel} onChange={e=>setFarmLevel(e.target.value)}><option value="all">Alle Stufen</option><option value="1-20">Level 1–20</option><option value="20-40">Level 20–40</option><option value="40-50">Level 40–50</option><option value="50-60">Level 50–60</option><option value="professions">Berufe & Sammeln</option></select>
         <select value={farmKind} onChange={e=>setFarmKind(e.target.value)}><option value="all">Alle Farmarten</option><option value="mob">Mobs töten</option><option value="gather">Sammeln</option><option value="skin">Kürschnern</option></select>
+        <select value={farmProfession} onChange={e=>setFarmProfession(e.target.value)}><option value="all">Alle Berufe</option><option value="Herbalism">Kräuterkunde</option><option value="Mining">Bergbau</option><option value="Skinning">Kürschnerei</option></select>
+        <select value={farmAreaFilter} onChange={e=>setFarmAreaFilter(e.target.value)}><option value="">Alle Gebiete</option>{farmAreas.filter(a=>a.type==="zone").map(a=><option key={a.id} value={a.name}>{a.name}</option>)}</select>
       </div>
-      <div className="farmdb-count">{visibleFarmSpots.length} von {farmSpots.length} Farmspots angezeigt</div><div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className="farmdb-card" key={spot.id}>
-        <div className="farmdb-card-top"><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
+      <div className="farmdb-count">{visibleFarmSpots.length} von {farmSpots.length} Farmspots angezeigt</div> <button className="farmdb-favorites-filter" onClick={()=>setFarmAreaFilter(old=>old==="__favorites__"?"":"__favorites__")}>Favoriten: {farmFavorites.length}</button><div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className={"farmdb-card "+(expandedSpot===spot.id?"expanded":"")} key={spot.id}>
+        <div className="farmdb-card-top"><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={15} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4><button className="farmdb-title-button" onClick={()=>setExpandedSpot(old=>old===spot.id?"":spot.id)}>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</button></h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
         {spot.profession&&<div className="farmdb-profession">{spot.profession}{spot.skill?" · Skill "+spot.skill:""}</div>}
-        {spot.mobs.map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=items.find(i=>i.name.toLowerCase()===drop.item.toLowerCase());return <div className="farmdb-drop" key={drop.item}><span>{drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
+        {(expandedSpot===spot.id?spot.mobs:spot.mobs.slice(0,1)).map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=items.find(i=>matchesItemName(i,drop.item));return <div className="farmdb-drop" key={drop.item}><span>{live?.url?<a href={live.url} target="_blank" rel="noreferrer">{drop.item}</a>:drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
         {spot.zones&&<p className="farmdb-zones">Gebiete: {spot.zones.join(" · ")}</p>}
         {spot.note&&<p className="farmdb-note">{spot.note}</p>}
+        <button className="farmdb-expand" onClick={()=>setExpandedSpot(old=>old===spot.id?"":spot.id)}>{expandedSpot===spot.id?"Details schließen":"Alle Mobs & Drops anzeigen"} <ChevronDown size={13}/></button>
         <div className="farmdb-source"><span>{spot.evidence}</span><a href={spot.source} target="_blank" rel="noreferrer">{spot.sourceLabel} ↗</a></div>
       </article>)}</div>
       {!visibleFarmSpots.length&&<div className="tool-empty"><MapPin size={24}/><strong>Keine passenden Farmspots</strong><span>Ändere Suche oder Filter.</span></div>}
       <div className="farmarea-index">
         <div className="farmarea-heading"><div><h3>Gebiets- & Instanzenindex</h3><p>44 Gebiete · 29 Dungeons · 3 Raids</p></div><a href="https://theforeverera.com/en/map/" target="_blank" rel="noreferrer">Interaktive Forever-Karte ↗</a></div>
         <div className="farmarea-columns">
-          {(["Kalimdor","Eastern Kingdoms","Other"] as const).map(continent=><div className="farmarea-column" key={continent}><h4>{continent==="Other"?"Weitere Gebiete":continent}</h4>{farmAreas.filter(a=>a.continent===continent).map(area=><div className="farmarea-row" key={area.id}><span>{area.name}</span><small>{area.type==="zone"?"Gebiet":area.type==="dungeon"?"Dungeon":"Raid"}{area.minLevel&&area.maxLevel?" · "+area.minLevel+"–"+area.maxLevel:""}</small></div>)}</div>)}
+          {(["Kalimdor","Eastern Kingdoms","Other"] as const).map(continent=><div className="farmarea-column" key={continent}><h4>{continent==="Other"?"Weitere Gebiete":continent}</h4>{farmAreas.filter(a=>a.continent===continent).map(area=><button className={"farmarea-row farmarea-select "+(farmAreaFilter===area.name?"active":"")} key={area.id} onClick={()=>{setFarmAreaFilter(old=>old===area.name?"":area.name);setFarmLevel("all");}}><span>{area.name}</span><small>{area.type==="zone"?"Gebiet":area.type==="dungeon"?"Dungeon":"Raid"}{area.minLevel&&area.maxLevel?" · "+area.minLevel+"–"+area.maxLevel:""}</small></button>)}</div>)}
         </div>
         <p className="tool-note">Der Index zeigt die auf der Forever-Karte dokumentierten Orte. Ein Index-Eintrag bedeutet noch nicht, dass dort bereits konkrete Drops oder Routen verifiziert sind.</p>
       </div>
