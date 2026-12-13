@@ -200,7 +200,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <span>Deine geschätzte Killrate · wird auf jeden Mob einzeln angewendet</span>
       </div>
       {farmKills>0&&Number.isFinite(farmKills)?<div className="farm-potential-list">{farmPotential.slice(0,20).map((row,index)=><article className="farm-potential-row" key={row.id}>
-        <span className="rank-number">#{index+1}</span><div className="farm-potential-main"><strong>{row.mob}</strong><small>{row.zone} · {row.pricedDrops.length} von {row.totalDrops} Drops mit Marktpreis</small></div>
+        <span className="rank-number">#{index+1}</span><div className="farm-potential-main"><strong><a className="farm-potential-mob-link" href={"https://www.wowhead.com/classic/search?q="+encodeURIComponent(row.mob)} target="_blank" rel="noreferrer" title={"Mob bei Wowhead suchen: "+row.mob}>{row.mob}</a></strong><small>{row.zone} · {row.pricedDrops.length} von {row.totalDrops} Drops mit Marktpreis</small></div>
         <div className="farm-potential-value"><strong>{fmt(row.goldPerHour)}</strong><small>erwartet / Std.</small></div>
         <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div>
       </article>)}</div>:<div className="tool-empty"><Pickaxe size={24}/><strong>Killrate eingeben</strong><span>Trage ein, wie viele Exemplare eines einzelnen Mobs du pro Stunde ungefähr tötest.</span></div>}
