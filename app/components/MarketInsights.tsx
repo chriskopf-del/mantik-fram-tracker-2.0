@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown } from "lucide-react";
+import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
+import { farmSpots } from "../data/farmspots";
 
 type Item = { id:number; name:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string };
@@ -19,6 +20,9 @@ const keyFor = (realm:string,faction:string) => "mantik-tools-"+realm+"-"+factio
 export default function MarketInsights({items,realm,faction}:Props) {
   const storageKey=keyFor(realm,faction);
   const [tab,setTab]=useState("history");
+  const [farmSearch,setFarmSearch]=useState("");
+  const [farmLevel,setFarmLevel]=useState("all");
+  const [farmKind,setFarmKind]=useState("all");
   const [hydratedKey,setHydratedKey]=useState<string|null>(null);
   const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
   const [favorites,setFavorites]=useState<number[]>([]);
@@ -87,6 +91,13 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const movers=[...items].filter(i=>i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
+  const visibleFarmSpots=farmSpots.filter(spot=>{
+    const q=farmSearch.toLowerCase();
+    const matchesText=!q||spot.zone.toLowerCase().includes(q)||spot.mobs.some(m=>m.name.toLowerCase().includes(q)||m.drops.some(d=>d.item.toLowerCase().includes(q)));
+    const matchesLevel=farmLevel==="all"||(Number(farmLevel)>=spot.minLevel&&Number(farmLevel)<=spot.maxLevel);
+    const matchesKind=farmKind==="all"||spot.kind===farmKind;
+    return matchesText&&matchesLevel&&matchesKind;
+  });
 
   const addAlert=()=>{
     const item=items.find(i=>i.id===Number(alertItem));
@@ -109,7 +120,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     setDropName("");setDropSource("");setDropPrice("");
   };
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["watch","Favoriten & Alarme"],["farms","Farmspots"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -140,6 +151,26 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <div className="tool-form"><label>Item<select value={alertItem} onChange={e=>setAlertItem(e.target.value)}><option value="">Item auswählen</option>{items.slice(0,1000).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label><label>Zielpreis in Gold<input value={alertPrice} onChange={e=>setAlertPrice(e.target.value)} type="number" min="0" step="0.01" placeholder="z. B. 25"/></label><button onClick={addAlert}><Plus size={15}/> Alarm erstellen</button></div>
       {alerts.map(a=><div className="watch-row" key={a.id}><span>{a.itemName} · unter {fmt(a.target)}</span><strong>{a.fired?"Ziel erreicht":a.active?"Aktiv":"Pausiert"}</strong><button onClick={()=>setAlerts(old=>old.filter(x=>x.id!==a.id))} aria-label="Alarm löschen"><Trash2 size={15}/></button></div>)}
       <p className="tool-note">Alarme werden geprüft, wenn die Seite geöffnet ist und neue Marktdaten geladen werden. Keine Push-Benachrichtigung im Hintergrund.</p>
+    </div>}
+
+
+    {tab==="farmdb"&&<div className="tool-content">
+      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Farmspot-Datenbank · WoW Forever</h3><p>Erste kuratierte Einträge aus dem Umbral-Market-Goldguide. Die Dropwerte sind Schätzungen und können vom tatsächlichen Forever-Loot abweichen.</p></div><a href="https://umbralmarket.com/forever/gold/farming-spots" target="_blank" rel="noreferrer">Vollständige Gebietsliste ↗</a></div>
+      <div className="farmdb-filters">
+        <label><Search size={14}/><input value={farmSearch} onChange={e=>setFarmSearch(e.target.value)} placeholder="Gebiet, Mob oder Item suchen…"/></label>
+        <select value={farmLevel} onChange={e=>setFarmLevel(e.target.value)}><option value="all">Alle Stufen</option><option value="10">Level 1–20</option><option value="30">Level 20–40</option><option value="45">Level 40–50</option><option value="55">Level 50–60</option><option value="60">Level 60</option><option value="300">Berufe 300</option></select>
+        <select value={farmKind} onChange={e=>setFarmKind(e.target.value)}><option value="all">Alle Farmarten</option><option value="mob">Mobs töten</option><option value="gather">Sammeln</option><option value="skin">Kürschnern</option></select>
+      </div>
+      <div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className="farmdb-card" key={spot.id}>
+        <div className="farmdb-card-top"><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
+        {spot.profession&&<div className="farmdb-profession">{spot.profession}{spot.skill?" · Skill "+spot.skill:""}</div>}
+        {spot.mobs.map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=items.find(i=>i.name.toLowerCase()===drop.item.toLowerCase());return <div className="farmdb-drop" key={drop.item}><span>{drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
+        {spot.zones&&<p className="farmdb-zones">Gebiete: {spot.zones.join(" · ")}</p>}
+        {spot.note&&<p className="farmdb-note">{spot.note}</p>}
+        <div className="farmdb-source"><span>{spot.evidence}</span><a href={spot.source} target="_blank" rel="noreferrer">{spot.sourceLabel} ↗</a></div>
+      </article>)}</div>
+      {!visibleFarmSpots.length&&<div className="tool-empty"><MapPin size={24}/><strong>Keine passenden Farmspots</strong><span>Ändere Suche oder Filter.</span></div>}
+      <p className="tool-note">Datenbasis: Umbral Market. Werte sind Schätzungen aus der Quelle, keine garantierten Dropchancen. Aktuelle Auktionshauspreise werden nur angezeigt, wenn ein Itemname exakt mit dem geladenen Markt-Datensatz übereinstimmt. Die Datenbank wird schrittweise erweitert.</p>
     </div>}
 
     {tab==="farms"&&<div className="tool-content">
