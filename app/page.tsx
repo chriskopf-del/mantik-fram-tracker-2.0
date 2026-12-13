@@ -11,11 +11,20 @@ type MarketItem = {
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
 };
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
+type PriceSnapshot = { at: number; price: number };
+type PriceHistory = Record<number, PriceSnapshot[]>;
 
 const gold = (copper: number) => copper > 0
   ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
   : "—";
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) <= 500;
+const historyKey = (market: Market, faction: Faction) => `mantik-tools-${market}-${faction}:table-price-history`;
+const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
+  const target = now - days * 24 * 60 * 60 * 1000;
+  const tolerance = (days === 1 ? 12 : days === 7 ? 24 : 36) * 60 * 60 * 1000;
+  const candidates = (history[itemId] || []).filter(point => Math.abs(point.at - target) <= tolerance);
+  return candidates.length ? candidates.reduce((best, point) => Math.abs(point.at-target) < Math.abs(best.at-target) ? point : best).price : null;
+};
 const scanTime = (stamp: number) => stamp
   ? new Date(stamp * 1000).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
   : "Noch nicht synchronisiert";
@@ -32,6 +41,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
+  const [priceHistory, setPriceHistory] = useState<PriceHistory>({});
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
@@ -131,7 +141,7 @@ export default function Home() {
 
       <section className="content-card">
         <div className="content-heading">
-          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold."}</p></div>
+          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise werden ab jetzt lokal gesammelt."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         <div className="view-tabs" role="group" aria-label="Ansicht">
@@ -156,7 +166,7 @@ export default function Home() {
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
+            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
