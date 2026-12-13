@@ -100,7 +100,7 @@ export const farmSpots: FarmSpot[] = [
     {name:"Worg",minLevel:10,maxLevel:11,drops:[{item:"Stringy Wolf Meat",chance:87.1},{item:"Discolored Worg Heart",chance:38.9}]}
   ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Fleisch und Worgherzen; einzelne Wassermobs liefern zusätzlich Stranglekelp." },
   { id:"thousand-needles-elementals", zone:"Thousand Needles", continent:"Kalimdor", minLevel:27, maxLevel:34, kind:"mob", mobs:[
-    {name:"Swirling Vortex",minLevel:33,maxLevel:34,drops:[{item:"Elemental Air",chance:80,quantity:50},{item:"Jade",chance:1.5}]},
+    {name:"Swirling Vortex",minLevel:33,maxLevel:34,drops:[{item:"Elemental Air",chance:80},{item:"Jade",chance:1.5}]},
     {name:"Thundering Boulderkin",minLevel:28,maxLevel:29,drops:[{item:"Elemental Earth",chance:5.7,quantity:2},{item:"Heavy Stone",chance:26.7,quantity:1.5}]},
     {name:"Scalding Elemental",minLevel:28,maxLevel:29,drops:[{item:"Bubbling Water",chance:88.2,quantity:2},{item:"Elemental Water",chance:11.5}]},
     {name:"Boiling Elemental",minLevel:27,maxLevel:28,drops:[{item:"Bubbling Water",chance:88.8,quantity:2},{item:"Elemental Water",chance:9.9}]}
