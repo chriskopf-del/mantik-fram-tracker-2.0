@@ -99,7 +99,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const movers=[...items].filter(i=>i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
-  const marketOpportunities=[...items].filter(i=>i.marketPrice>0).sort((a,b)=>((b.change24h>0?b.change24h:0)*Math.log1p(b.soldPerDay))-((a.change24h>0?a.change24h:0)*Math.log1p(a.soldPerDay))).slice(0,20);
+  const marketOpportunities=[...items].filter(i=>i.marketPrice>0&&i.change24h>0&&i.soldPerDay>0).sort((a,b)=>((b.change24h>0?b.change24h:0)*Math.log1p(b.soldPerDay))-((a.change24h>0?a.change24h:0)*Math.log1p(a.soldPerDay))).slice(0,20);
   const toggleFarmFavorite=(id:string)=>setFarmFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const visibleFarmSpots=farmSpots.filter(spot=>{
     const q=farmSearch.toLowerCase();
@@ -113,7 +113,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   });
 
   const farmKills = Number(farmKillsPerHour);
-  const farmPotential = farmSpots.flatMap(spot=>spot.mobs.map(mob=>{
+  const farmPotential = farmSpots.filter(spot=>spot.kind==="mob").flatMap(spot=>spot.mobs.map(mob=>{
     const pricedDrops=mob.drops.map(drop=>{
       const live=items.find(i=>matchesItemName(i,drop.item));
       return { ...drop, price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"" };
@@ -193,7 +193,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <select value={farmLevel} onChange={e=>setFarmLevel(e.target.value)}><option value="all">Alle Stufen</option><option value="1-20">Level 1–20</option><option value="20-40">Level 20–40</option><option value="40-50">Level 40–50</option><option value="50-60">Level 50–60</option><option value="professions">Berufe & Sammeln</option></select>
         <select value={farmKind} onChange={e=>setFarmKind(e.target.value)}><option value="all">Alle Farmarten</option><option value="mob">Mobs töten</option><option value="gather">Sammeln</option><option value="skin">Kürschnern</option></select>
         <select value={farmProfession} onChange={e=>setFarmProfession(e.target.value)}><option value="all">Alle Berufe</option><option value="Herbalism">Kräuterkunde</option><option value="Mining">Bergbau</option><option value="Skinning">Kürschnerei</option></select>
-        <select value={farmAreaFilter} onChange={e=>setFarmAreaFilter(e.target.value)}><option value="">Alle Gebiete</option>{farmAreas.filter(a=>a.type==="zone").map(a=><option key={a.id} value={a.name}>{a.name}</option>)}</select>
+        <select value={farmAreaFilter} onChange={e=>setFarmAreaFilter(e.target.value)}><option value="">Alle Gebiete</option><option value="__favorites__">Meine Farmfavoriten</option>{farmAreas.filter(a=>a.type==="zone").map(a=><option key={a.id} value={a.name}>{a.name}</option>)}</select>
       </div>
       <div className="farmdb-count">{visibleFarmSpots.length} von {farmSpots.length} Farmspots angezeigt</div> <button className="farmdb-favorites-filter" onClick={()=>setFarmAreaFilter(old=>old==="__favorites__"?"":"__favorites__")}>Favoriten: {farmFavorites.length}</button><div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className={"farmdb-card "+(expandedSpot===spot.id?"expanded":"")} key={spot.id}>
         <div className="farmdb-card-top"><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={15} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4><button className="farmdb-title-button" onClick={()=>setExpandedSpot(old=>old===spot.id?"":spot.id)}>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</button></h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
@@ -206,7 +206,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
       </article>)}</div>
       {!visibleFarmSpots.length&&<div className="tool-empty"><MapPin size={24}/><strong>Keine passenden Farmspots</strong><span>Ändere Suche oder Filter.</span></div>}
       <div className="farmarea-index">
-        <div className="farmarea-heading"><div><h3>Gebiets- & Instanzenindex</h3><p>44 Gebiete · 29 Dungeons · 3 Raids</p></div><a href="https://theforeverera.com/en/map/" target="_blank" rel="noreferrer">Interaktive Forever-Karte ↗</a></div>
+        <div className="farmarea-heading"><div><h3>Interaktive Gebietsauswahl</h3><p>Gebiete anklicken, um passende Farmspots zu filtern · 44 Gebiete · 29 Dungeons · 3 Raids</p></div><a href="https://theforeverera.com/en/map/" target="_blank" rel="noreferrer">Interaktive Forever-Karte ↗</a></div>
         <div className="farmarea-columns">
           {(["Kalimdor","Eastern Kingdoms","Other"] as const).map(continent=><div className="farmarea-column" key={continent}><h4>{continent==="Other"?"Weitere Gebiete":continent}</h4>{farmAreas.filter(a=>a.continent===continent).map(area=><button className={"farmarea-row farmarea-select "+(farmAreaFilter===area.name?"active":"")} key={area.id} onClick={()=>{setFarmAreaFilter(old=>old===area.name?"":area.name);setFarmLevel("all");}}><span>{area.name}</span><small>{area.type==="zone"?"Gebiet":area.type==="dungeon"?"Dungeon":"Raid"}{area.minLevel&&area.maxLevel?" · "+area.minLevel+"–"+area.maxLevel:""}</small></button>)}</div>)}
         </div>
@@ -227,7 +227,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div>
       </article>)}</div>:<div className="tool-empty"><Pickaxe size={24}/><strong>Killrate eingeben</strong><span>Trage ein, wie viele Exemplare eines einzelnen Mobs du pro Stunde ungefähr tötest.</span></div>}
       {!farmPotential.length&&<p className="tool-note">Für die hinterlegten Drops wurden in den aktuell geladenen Marktdaten keine passenden Itempreise gefunden.</p>}
-      <p className="tool-note">Wichtig: Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine Killrate. Dropchancen sind Umbral-Schätzungen; nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
+      <p className="tool-note">Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine Killrate. Dropchancen sind Umbral-Schätzungen; nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
     </div>}
 
     {tab==="farms"&&<div className="tool-content">
