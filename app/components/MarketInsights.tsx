@@ -126,7 +126,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
 
-  const recipeItems=items.filter(i=>/^(rezept|recipe)\\s*:/i.test(i.name.trim()));
+  const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
   const craftOutput=items.find(i=>i.id===Number(craftOutputId));
   const craftCount=Math.max(1,Number(craftBatch)||1);
   const craftMaterialRows=craftMaterials.map(row=>{
@@ -196,14 +196,14 @@ export default function MarketInsights({items,realm,faction}:Props) {
     {tab==="crafting"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Vergleicht den aktuellen Marktwert des fertigen Items mit deinen eingetragenen Materialkosten. Materialmengen gelten pro Herstellung.</p></div></div>
       <div className="tool-form craft-form">
-        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
         <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
       </div>
       <div className="craft-materials">
         <div className="tool-row"><div><h3>Materialien pro Herstellung</h3><p>Wähle jedes Material aus den geladenen Marktdaten und trage die benötigte Menge ein.</p></div><button onClick={addCraftMaterial}><Plus size={15}/> Material hinzufügen</button></div>
         {craftMaterials.map((row,index)=><div className="craft-material-row" key={index}>
-          <label>Material<select value={row.id} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,id:e.target.value}:entry))}><option value="">Material auswählen</option>{items.filter(i=>!/^(rezept|recipe)\\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+          <label>Material<select value={row.id} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,id:e.target.value}:entry))}><option value="">Material auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
           <label>Menge<input type="number" min="0.01" step="0.01" value={row.quantity} onChange={e=>setCraftMaterials(old=>old.map((entry,i)=>i===index?{...entry,quantity:e.target.value}:entry))}/></label>
           <strong>{fmt(craftMaterialRows[index]?.cost||0)} / Herstellung</strong>
           <button onClick={()=>setCraftMaterials(old=>old.length>1?old.filter((_,i)=>i!==index):[{id:"",quantity:"1"}])} aria-label="Material entfernen"><Trash2 size={15}/></button>
