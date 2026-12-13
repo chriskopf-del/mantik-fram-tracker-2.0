@@ -82,3 +82,17 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .tool-form button { display:flex; align-items:center; justify-content:center; gap:6px; border:1px solid #55442b; background:#272219; color:#e4c17c; border-radius:6px; padding:10px 13px; font-size:11px; font-weight:700; cursor:pointer; }
 .farm-result { padding:11px 2px; }.farm-result div { display:flex; flex:1; flex-direction:column; gap:4px; }.farm-result div strong { color:#e4e8ee; }.farm-result small { color:var(--muted); font-size:10px; }.farm-result>strong { color:#e4c17c; white-space:nowrap; }
 @media(max-width:800px) { .tools-heading,.tool-content { padding-left:16px; padding-right:16px; }.tools-tabs { padding-left:16px; padding-right:16px; }.history-summary { grid-template-columns:repeat(2,1fr); }.movers-grid { grid-template-columns:1fr; gap:16px; }.tool-row { align-items:flex-start; flex-direction:column; } }
+
+
+/* Compact collapsible tools dropdown between market filters and KPI cards */
+.tools-card { margin:14px 0 17px; }
+.tools-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 20px; cursor:pointer; list-style:none; background:#11151b; }
+.tools-summary::-webkit-details-marker { display:none; }
+.tools-summary>div { display:flex; flex-direction:column; gap:4px; }
+.tools-summary strong { color:var(--text); font-size:13px; }
+.tools-summary small { color:var(--muted); font-size:10px; }
+.tools-chevron { flex:0 0 auto; color:var(--gold); transition:transform .18s ease; }
+.tools-card[open] .tools-chevron { transform:rotate(180deg); }
+.tools-inner { border-top:1px solid var(--line); }
+.tools-card .tools-heading { display:none; }
+@media(max-width:600px) { .tools-summary { padding:13px 15px; }.tools-summary small { max-width:260px; line-height:1.4; } }
