@@ -80,9 +80,9 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Mantik Farm Ticker home">
+        <a className="brand" href="#" aria-label="Mantik’s Live Tracker home">
           <span className="brand-mark">M</span>
-          <span className="brand-copy"><strong>MANTIK</strong><small>FARM TICKER</small></span>
+          <span className="brand-copy"><strong>MANTIK’S</strong><small>LIVE TRACKER</small></span>
         </a>
         <div className="topbar-right">
           <span className="realm-label"><span className={error ? "status-dot offline" : "status-dot"} /> WOW FOREVER <span className="muted">/</span> EU</span>
@@ -92,8 +92,8 @@ export default function Home() {
 
       <section className="hero">
         <div>
-          <div className="eyebrow"><span className="eyebrow-line" /> MARKET INTELLIGENCE <span className="eyebrow-line" /></div>
-          <h1>FARM <span>TICKER</span></h1>
+          <div className="eyebrow"><span className="eyebrow-line" /> LIVE MARKET INTELLIGENCE <span className="eyebrow-line" /></div>
+          <h1>LIVE <span>TRACKER</span></h1>
           <p className="hero-subtitle">Find the most profitable farms in Azeroth.</p>
         </div>
         <div className="hero-meta">
@@ -175,7 +175,7 @@ export default function Home() {
         <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
       </section>
 
-      <footer><span>MANTIK FARM TICKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
+      <footer><span>MANTIK’S LIVE TRACKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
     </main>
   );
 }
