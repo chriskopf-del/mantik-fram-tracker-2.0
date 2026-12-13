@@ -17,10 +17,10 @@ type ApiItems = {
   ts?: number;
 };
 
-async function getJson<T>(url: string): Promise<T> {
+async function getJson<T>(url: string, forceRefresh = false): Promise<T> {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, "Accept": "application/json" },
-    next: { revalidate: 3600 }
+    ...(forceRefresh ? { cache: "no-store" as const } : { next: { revalidate: 1800 } })
   });
   if (!response.ok) throw new Error("Umbral Market returned HTTP " + response.status);
   return response.json() as Promise<T>;
@@ -32,9 +32,10 @@ export async function GET(request: Request) {
   const requestedFaction = params.get("faction") || "all";
   const allowed = ["alliance", "horde", "neutral", "all"];
   const faction = allowed.includes(requestedFaction) ? requestedFaction : "all";
+  const forceRefresh = params.get("refresh") === "1";
 
   try {
-    const houses = await getJson<{ sets: HouseSet[] }>(API + "/houses?region=eu");
+    const houses = await getJson<{ sets: HouseSet[] }>(API + "/houses?region=eu", forceRefresh);
     const marketSet = houses.sets.find((entry) => entry.ruleset === realm);
     if (!marketSet) {
       return NextResponse.json({ error: "Für diesen Realm wurde kein Auktionshaus gefunden." }, { status: 404 });
@@ -45,7 +46,8 @@ export async function GET(request: Request) {
       houseFaction,
       data: await getJson<ApiItems>(
         API + "/items?region=eu&set=" + encodeURIComponent(marketSet.set) +
-        "&faction=" + houseFaction + "&loc=de"
+        "&faction=" + houseFaction + "&loc=de",
+        forceRefresh
       )
     })));
 
