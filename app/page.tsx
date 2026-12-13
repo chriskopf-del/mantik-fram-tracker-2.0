@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, CircleHelp, SlidersHorizontal, LoaderCircle } from "lucide-react";
+import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, CircleHelp, SlidersHorizontal, LoaderCircle, ChevronDown } from "lucide-react";
 
 type Market = "pve" | "pvp";
 type Faction = "all" | "alliance" | "horde" | "neutral";
