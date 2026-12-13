@@ -19,6 +19,7 @@ const keyFor = (realm:string,faction:string) => "mantik-tools-"+realm+"-"+factio
 export default function MarketInsights({items,realm,faction}:Props) {
   const storageKey=keyFor(realm,faction);
   const [tab,setTab]=useState("history");
+  const [hydrated,setHydrated]=useState(false);
   const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
   const [favorites,setFavorites]=useState<number[]>([]);
   const [alerts,setAlerts]=useState<AlertRule[]>([]);
@@ -44,6 +45,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     setAlerts(read(storageKey+":alerts",[]));
     setFarms(read(storageKey+":farms",[]));
     setDrops(read(storageKey+":drops",[]));
+    setHydrated(true);
   },[storageKey]);
 
   useEffect(()=>{
@@ -63,11 +65,11 @@ export default function MarketInsights({items,realm,faction}:Props) {
     });
   },[items]);
 
-  useEffect(()=>{ localStorage.setItem(storageKey+":history",JSON.stringify(history)); },[history,storageKey]);
-  useEffect(()=>{ localStorage.setItem(storageKey+":favorites",JSON.stringify(favorites)); },[favorites,storageKey]);
-  useEffect(()=>{ localStorage.setItem(storageKey+":alerts",JSON.stringify(alerts)); },[alerts,storageKey]);
-  useEffect(()=>{ localStorage.setItem(storageKey+":farms",JSON.stringify(farms)); },[farms,storageKey]);
-  useEffect(()=>{ localStorage.setItem(storageKey+":drops",JSON.stringify(drops)); },[drops,storageKey]);
+  useEffect(()=>{ if(hydrated) localStorage.setItem(storageKey+":history",JSON.stringify(history)); },[history,storageKey,hydrated]);
+  useEffect(()=>{ if(hydrated) localStorage.setItem(storageKey+":favorites",JSON.stringify(favorites)); },[favorites,storageKey,hydrated]);
+  useEffect(()=>{ if(hydrated) localStorage.setItem(storageKey+":alerts",JSON.stringify(alerts)); },[alerts,storageKey,hydrated]);
+  useEffect(()=>{ if(hydrated) localStorage.setItem(storageKey+":farms",JSON.stringify(farms)); },[farms,storageKey,hydrated]);
+  useEffect(()=>{ if(hydrated) localStorage.setItem(storageKey+":drops",JSON.stringify(drops)); },[drops,storageKey,hydrated]);
 
   useEffect(()=>{
     if(!items.length) return;
