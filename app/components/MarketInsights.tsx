@@ -64,7 +64,6 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [dropSource,setDropSource]=useState("");
   const [craftOutputId,setCraftOutputId]=useState("");
   const [craftBatch,setCraftBatch]=useState("1");
-  const [craftFee,setCraftFee]=useState("5");
   const [craftOutputPrice,setCraftOutputPrice]=useState("");
   const [craftMaterials,setCraftMaterials]=useState<{id:string;name:string;quantity:string}[]>([{id:"",name:"",quantity:"1"}]);
 
@@ -157,8 +156,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const craftMaterialsCost=craftMaterialRows.reduce((sum,row)=>sum+row.cost,0)*craftCount;
   const craftOutputMarketPrice=craftOutput?.marketPrice||((Number(craftOutputPrice)||0)*10000);
   const craftGross=craftOutputMarketPrice*craftCount;
-  const craftFeeAmount=craftGross*Math.min(100,Math.max(0,Number(craftFee)||0))/100;
-  const craftNet=craftGross-craftFeeAmount-craftMaterialsCost;
+  const craftNet=craftGross-craftMaterialsCost;
   const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
   const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",name:"",quantity:"1"}]);
   const addAlert=()=>{
@@ -219,7 +217,6 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <div className="tool-form craft-form">
         <label>Fertiges Item<select value={craftOutputId} onChange={e=>selectCraftOutput(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
-        <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
       </div>
       {craftOutput&&craftOutput.marketPrice<=0&&<label className="craft-output-price">Manueller Verkaufspreis des Ausgabe-Items (Gold)<input type="number" min="0" step="0.01" value={craftOutputPrice} onChange={e=>setCraftOutputPrice(e.target.value)} placeholder="z. B. 125.50"/></label>}
       <div className="craft-materials">
@@ -234,11 +231,10 @@ export default function MarketInsights({items,realm,faction}:Props) {
       {craftReady&&<div className="history-summary craft-summary">
         <div><small>VERKAUFSWERT · {craftCount} STK.</small><strong>{fmt(craftGross)}</strong></div>
         <div><small>MATERIALKOSTEN</small><strong>{fmt(craftMaterialsCost)}</strong></div>
-        <div><small>GEBÜHREN · {Number(craftFee)||0}%</small><strong>{fmt(craftFeeAmount)}</strong></div>
         <div><small>ERGEBNIS / CHARGE</small><strong className={craftNet>=0?"trend-up":"trend-down"}>{craftNet>=0?"+":""}{fmt(craftNet)}</strong></div>
       </div>}
       {!craftReady&&<div className="tool-empty"><Database size={24}/><strong>Crafting konfigurieren</strong><span>Wähle das fertige Item und mindestens ein Material aus, um die Kalkulation zu sehen.</span></div>}
-      {craftReady&&<p className="tool-note">Rechnung auf Basis der aktuellen Marktwerte: Verkaufspreis minus eingestellte Auktionshausgebühr und Materialkosten. Rezept-Reagenzien stammen aus dem WoW-Forever-Datensatz; Preise aus dem aktuell geladenen Umbral-Markt. Nicht enthalten sind Einlagen, Herstellungsprocs, zusätzliche Kosten, Preisänderungen und nicht verkaufte Ware. Das Ergebnis ist eine Schätzung, kein garantierter Gewinn.</p>}
+      {craftReady&&<p className="tool-note">Rechnung auf Basis der aktuellen Marktwerte: Verkaufspreis minus Materialkosten. Rezept-Reagenzien stammen aus dem WoW-Forever-Datensatz; Preise aus dem aktuell geladenen Umbral-Markt. Nicht enthalten sind Einlagen, Herstellungsprocs, zusätzliche Kosten, Preisänderungen und nicht verkaufte Ware. Das Ergebnis ist eine Schätzung, kein garantierter Gewinn.</p>}
     </div>}
 
     {tab==="watch"&&<div className="tool-content">
