@@ -96,8 +96,13 @@ export async function GET(request: Request) {
         if (!previous) {
           byItem.set(id, item);
         } else {
-          previous.minPrice = Math.min(previous.minPrice || Infinity, minPrice || Infinity);
-          previous.marketPrice = Math.min(previous.marketPrice || Infinity, marketPrice || Infinity);
+          // Keep the displayed low price and market value from the SAME auction house.
+          // Market value is calculated per house, so independent minima can be misleading.
+          if (minPrice > 0 && (previous.minPrice <= 0 || minPrice < previous.minPrice)) {
+            previous.minPrice = minPrice;
+            previous.marketPrice = marketPrice;
+            previous.change24h = item.change24h;
+          }
           previous.quantity += item.quantity;
           previous.auctions += item.auctions;
           previous.factionPrices = { ...previous.factionPrices, ...item.factionPrices };
