@@ -1,0 +1,115 @@
+import { NextResponse } from "next/server";
+
+export const runtime = "nodejs";
+
+const API = "https://umbralmarket.com/api/forever/v1";
+const USER_AGENT = "Mantik-Farm-Ticker/0.1 (WoW Forever community dashboard)";
+
+type HouseSet = {
+  set: string;
+  label: string;
+  ruleset: string;
+};
+
+type ApiItems = {
+  fields: string[];
+  rows: unknown[][];
+  ts?: number;
+};
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT, "Accept": "application/json" },
+    next: { revalidate: 3600 }
+  });
+  if (!response.ok) throw new Error("Umbral Market returned HTTP " + response.status);
+  return response.json() as Promise<T>;
+}
+
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const realm = params.get("realm") === "pvp" ? "pvp" : "normal";
+  const requestedFaction = params.get("faction") || "all";
+  const allowed = ["alliance", "horde", "neutral", "all"];
+  const faction = allowed.includes(requestedFaction) ? requestedFaction : "all";
+
+  try {
+    const houses = await getJson<{ sets: HouseSet[] }>(API + "/houses?region=eu");
+    const marketSet = houses.sets.find((entry) => entry.ruleset === realm);
+    if (!marketSet) {
+      return NextResponse.json({ error: "Für diesen Realm wurde kein Auktionshaus gefunden." }, { status: 404 });
+    }
+
+    const factions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
+    const responses = await Promise.all(factions.map(async (houseFaction) => ({
+      houseFaction,
+      data: await getJson<ApiItems>(
+        API + "/items?region=eu&set=" + encodeURIComponent(marketSet.set) +
+        "&faction=" + houseFaction + "&loc=de"
+      )
+    })));
+
+    const byItem = new Map<number, Record<string, any>>();
+    for (const entry of responses) {
+      const indexes: Record<string, number> = {};
+      entry.data.fields.forEach((field, index) => { indexes[field] = index; });
+
+      for (const row of entry.data.rows) {
+        const id = Number(row[indexes.id]);
+        if (!Number.isFinite(id)) continue;
+
+        const minPrice = Number(row[indexes.minp] || 0);
+        const marketPrice = Number(row[indexes.mkt] || 0);
+        const item = {
+          id,
+          name: String(row[indexes.name] || "Unbekanntes Item"),
+          quality: Number(row[indexes.q] || 0),
+          icon: String(row[indexes.icon] || ""),
+          minPrice,
+          marketPrice,
+          medianPrice: Number(row[indexes.med] || 0),
+          quantity: Number(row[indexes.qty] || 0),
+          auctions: Number(row[indexes.n] || 0),
+          change24h: Number(row[indexes.chg24] || 0),
+          soldPerDay: Number(row[indexes.sold_per_day] || 0),
+          factionPrices: {
+            [entry.houseFaction]: { minPrice, marketPrice, quantity: Number(row[indexes.qty] || 0) }
+          }
+        };
+
+        const previous = byItem.get(id);
+        if (!previous) {
+          byItem.set(id, item);
+        } else {
+          previous.minPrice = Math.min(previous.minPrice || Infinity, minPrice || Infinity);
+          previous.marketPrice = Math.min(previous.marketPrice || Infinity, marketPrice || Infinity);
+          previous.quantity += item.quantity;
+          previous.auctions += item.auctions;
+          previous.factionPrices = { ...previous.factionPrices, ...item.factionPrices };
+        }
+      }
+    }
+
+    const items = Array.from(byItem.values()).map((item) => ({
+      ...item,
+      url: "https://umbralmarket.com/forever/item/" + item.id
+    })).sort((a, b) => b.marketPrice - a.marketPrice);
+
+    return NextResponse.json({
+      region: "eu",
+      realm: marketSet.label,
+      set: marketSet.set,
+      faction,
+      ts: Math.max(...responses.map((entry) => Number(entry.data.ts || 0))),
+      items,
+      credit: "Data by Umbral Market",
+      home: "https://umbralmarket.com/forever"
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
+    return NextResponse.json(
+      { error: "Marktdaten konnten nicht geladen werden.", detail },
+      { status: 502 }
+    );
+  }
+}
