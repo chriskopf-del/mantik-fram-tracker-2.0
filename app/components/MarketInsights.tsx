@@ -22,10 +22,11 @@ const fmt = (c:number) => c>0 ? (c/10000).toLocaleString("de-DE",{maximumFractio
 const keyFor = (realm:string,faction:string) => "mantik-tools-"+realm+"-"+faction;
 const normalizeItemName = (value:string) => value
   .normalize("NFKD")
-  .replace(/[\\u0300-\\u036f]/g,"")
-  .replace(/^(rezept|recipe)\\s*:\\s*/i,"")
-  .replace(/[^\\p{L}\\p{N}]+/gu,"")
-  .toLocaleLowerCase();
+  .replace(/[\u0300-\u036f]/g,"")
+  .toLocaleLowerCase()
+  .replace(/ß/g,"ss")
+  .replace(/^(rezept|recipe)\s*:\s*/i,"")
+  .replace(/[^a-z0-9]+/g,"");
 const matchesItemName = (item:Item, name:string) => {
   const target=normalizeItemName(name);
   return !!target && (normalizeItemName(item.name)===target || normalizeItemName(item.nameEn||"")===target);
