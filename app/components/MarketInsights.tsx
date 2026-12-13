@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
 
-type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
+type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; quantity:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string };
 type Snapshot = { at:number; price:number };
 type AlertRule = { id:string; itemId:number; itemName:string; target:number; active:boolean; fired:boolean };
