@@ -63,7 +63,7 @@ export default function Home() {
     const filtered = (data?.items || []).filter((item) => {
       const itemName = item.name.trim();
       const isRecipe = /^(rezept|recipe)\s*:/i.test(itemName);
-      const matchesType = view === "ranking" ? !isRecipe : itemType === "all" || (itemType === "recipes" ? isRecipe : !isRecipe);
+      const matchesType = view === "ranking" ? true : itemType === "all" || (itemType === "recipes" ? isRecipe : !isRecipe);
       return matchesType && itemName.toLowerCase().includes(query.toLowerCase());
     });
     return filtered.sort((a, b) => sort === "name"
