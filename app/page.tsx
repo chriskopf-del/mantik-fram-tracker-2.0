@@ -112,6 +112,8 @@ export default function Home() {
         </div>
       </section>
 
+      <MarketInsights items={data?.items || []} realm={market} faction={faction} />
+
       {error && <div className="error-banner">{error} <button onClick={() => setReload((value) => value + 1)}>Erneut versuchen</button></div>}
 
       <section className="stats-grid">
@@ -161,8 +163,6 @@ export default function Home() {
         </div>
         <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "RANKING NACH HANDELSWERT · KEIN FARM-GARANTIEWERT" : "ECHTE MARKTDATEN"}</span></div>
       </section>
-
-      <MarketInsights items={data?.items || []} realm={market} faction={faction} />
 
       <footer><span>MANTIK FARM TICKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
     </main>
