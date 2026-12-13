@@ -156,3 +156,7 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 
 .farm-potential-item-link { color:#d9bd7d; text-decoration:underline; text-decoration-color:rgba(217,189,125,.35); text-underline-offset:2px; cursor:pointer; }
 .farm-potential-item-link:hover { color:#f2d89e; text-decoration-color:currentColor; }
+
+
+.farm-potential-mob-link { color:var(--text); text-decoration:none; text-decoration-color:rgba(217,189,125,.4); text-underline-offset:3px; }
+.farm-potential-mob-link:hover { color:var(--gold); text-decoration:underline; }
