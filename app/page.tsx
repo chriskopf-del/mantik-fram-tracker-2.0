@@ -63,7 +63,7 @@ export default function Home() {
     const filtered = (data?.items || []).filter((item) => {
       const itemName = item.name.trim();
       const isRecipe = /^(rezept|recipe)\s*:/i.test(itemName);
-      const matchesType = view === "ranking" ? true : itemType === "all" || (itemType === "recipes" ? isRecipe : !isRecipe);
+      const matchesType = itemType === "all" || (itemType === "recipes" ? isRecipe : !isRecipe);
       return matchesType && itemName.toLowerCase().includes(query.toLowerCase());
     });
     return filtered.sort((a, b) => sort === "name"
@@ -137,11 +137,11 @@ export default function Home() {
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
           <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Farm-Ranking</button>
         </div>
-        {view === "market" && <div className="view-tabs item-type-tabs" role="group" aria-label="Item-Typ">
+        <div className="view-tabs item-type-tabs" role="group" aria-label="Item-Typ">
           <button type="button" className={itemType === "all" ? "active" : ""} onClick={() => setItemType("all")}>Alle Items</button>
           <button type="button" className={itemType === "items" ? "active" : ""} onClick={() => setItemType("items")}>Normale Items</button>
           <button type="button" className={itemType === "recipes" ? "active" : ""} onClick={() => setItemType("recipes")}>Rezepte</button>
-        </div>}
+        </div>
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
           
