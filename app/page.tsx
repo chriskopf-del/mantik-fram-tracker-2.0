@@ -130,12 +130,12 @@ export default function Home() {
 
       <section className="content-card">
         <div className="content-heading">
-          <div><div className="section-kicker">{view === "ranking" ? "FARM-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items lohnen sich?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Kein garantierter Farmgewinn." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold."}</p></div>
+          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         <div className="view-tabs" role="group" aria-label="Ansicht">
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
-          <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Farm-Ranking</button>
+          <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Handelswert-Ranking</button>
         </div>
         <div className="view-tabs item-type-tabs" role="group" aria-label="Item-Typ">
           <button type="button" className={itemType === "all" ? "active" : ""} onClick={() => setItemType("all")}>Alle Items</button>
@@ -172,7 +172,7 @@ export default function Home() {
             </tbody>
           </table>
         </div>
-        <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "RANKING NACH HANDELSWERT · KEIN FARM-GARANTIEWERT" : "ECHTE MARKTDATEN"}</span></div>
+        <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
       </section>
 
       <footer><span>MANTIK FARM TICKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
