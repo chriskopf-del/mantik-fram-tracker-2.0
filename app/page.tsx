@@ -6,7 +6,7 @@ import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, Cir
 type Market = "pve" | "pvp";
 type Faction = "all" | "alliance" | "horde" | "neutral";
 type MarketItem = {
-  id: number; name: string; quality: number; minPrice: number; marketPrice: number;
+  id: number; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
 };
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
@@ -23,6 +23,7 @@ export default function Home() {
   const [faction, setFaction] = useState<Faction>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("market");
+  const [view, setView] = useState<"market" | "ranking">("market");
   const [data, setData] = useState<MarketResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -62,9 +63,10 @@ export default function Home() {
     );
     return filtered.sort((a, b) => sort === "name"
       ? a.name.localeCompare(b.name, "de")
+      : view === "ranking" ? (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)
       : sort === "price" ? a.minPrice - b.minPrice : b.marketPrice - a.marketPrice
     );
-  }, [data, query, sort]);
+  }, [data, query, sort, view]);
 
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
@@ -120,12 +122,16 @@ export default function Home() {
 
       <section className="content-card">
         <div className="content-heading">
-          <div><div className="section-kicker">MARKTÜBERSICHT</div><h2>Items & Marktpotenzial</h2><p>Echte Auktionshausdaten aus WoW Forever. Preise in Gold.</p></div>
+          <div><div className="section-kicker">{view === "ranking" ? "FARM-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items lohnen sich?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Kein garantierter Farmgewinn." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
+        </div>
+        <div className="view-tabs" role="group" aria-label="Ansicht">
+          <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
+          <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Farm-Ranking</button>
         </div>
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
-          <label className="select-box"><SlidersHorizontal size={15} /><select aria-label="Kategorie"><option>Alle Items</option></select><ChevronDown size={14} /></label>
+          
           <div className="sort-tabs" role="group" aria-label="Sortierung">
             <span className="sort-label"><ArrowUpDown size={14} /> SORTIEREN:</span>
             <button type="button" className={sort === "market" ? "active" : ""} onClick={() => setSort("market")}>Marktwert</button>
@@ -135,24 +141,24 @@ export default function Home() {
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>ITEM</th><th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
+            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td><div className="item-cell"><span className="item-icon">{item.quality >= 4 ? "✦" : item.quality === 3 ? "◆" : "◇"}</span><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a><small>Item-ID {item.id}</small></div></div></td>
-                  <td className="price-cell">{gold(item.minPrice)}</td>
+                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a><small>Item-ID {item.id}</small></div></div></td>
+                  <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
                   <td className={item.change24h > 0 ? "trend-up" : item.change24h < 0 ? "trend-down" : "muted"}>{item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
               ))}
-              {loading && <tr><td colSpan={6} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
-              {!loading && !items.length && <tr><td colSpan={6} className="empty-state">Keine Items gefunden.</td></tr>}
+              {loading && <tr><td colSpan={view === "ranking" ? 7 : 6} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
+              {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 7 : 6} className="empty-state">Keine Items gefunden.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">ECHTE MARKTDATEN</span></div>
+        <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "RANKING NACH HANDELSWERT · KEIN FARM-GARANTIEWERT" : "ECHTE MARKTDATEN"}</span></div>
       </section>
 
       <footer><span>MANTIK FARM TICKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
