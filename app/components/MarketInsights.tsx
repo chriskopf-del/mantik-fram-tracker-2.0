@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
 
-type Item = { id:number; name:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
+type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string };
 type Snapshot = { at:number; price:number };
 type AlertRule = { id:string; itemId:number; itemName:string; target:number; active:boolean; fired:boolean };
@@ -16,6 +16,7 @@ const read = <T,>(key:string, fallback:T):T => {
 };
 const fmt = (c:number) => c>0 ? (c/10000).toLocaleString("de-DE",{maximumFractionDigits:2})+" G" : "—";
 const keyFor = (realm:string,faction:string) => "mantik-tools-"+realm+"-"+faction;
+const matchesItemName = (item:Item, name:string) => item.name.trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase() || (item.nameEn||"").trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase();
 
 export default function MarketInsights({items,realm,faction}:Props) {
   const storageKey=keyFor(realm,faction);
@@ -104,7 +105,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const farmKills = Number(farmKillsPerHour);
   const farmPotential = farmSpots.flatMap(spot=>spot.mobs.map(mob=>{
     const pricedDrops=mob.drops.map(drop=>{
-      const live=items.find(i=>i.name.toLowerCase()===drop.item.toLowerCase());
+      const live=items.find(i=>matchesItemName(i,drop.item));
       return { ...drop, price:live?.marketPrice||0 };
     }).filter(drop=>drop.price>0);
     const expectedPerKill=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
@@ -121,7 +122,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const addFarm=()=>{
     const q=Number(farmQty),h=Number(farmHours),cost=Number(farmCosts);
     if(!farmName.trim()||!farmItem.trim()||q<=0||h<=0||cost<0)return;
-    const matched=items.find(i=>i.name.toLowerCase()===farmItem.trim().toLowerCase());
+    const matched=items.find(i=>matchesItemName(i,farmItem));
     setFarms(old=>[...old,{id:crypto.randomUUID(),name:farmName.trim(),itemName:farmItem.trim(),quantity:q,hours:h,costs:cost*10000,price:matched?.marketPrice||0}]);
     setFarmName("");setFarmItem("");setFarmQty("100");setFarmHours("1");setFarmCosts("0");
   };
@@ -210,7 +211,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     {tab==="farms"&&<div className="tool-content">
       <div className="tool-row"><div><h3><Pickaxe size={17}/> Farmspot-Rechner</h3><p>Trage deine gemessene Ausbeute ein. Der Rechner bewertet sie zum aktuellen Marktwert, falls das Item gefunden wird.</p></div></div>
       <div className="tool-form"><label>Farmspot / Route<input value={farmName} onChange={e=>setFarmName(e.target.value)} placeholder="z. B. Silithus – Elementare"/></label><label>Itemname<input value={farmItem} onChange={e=>setFarmItem(e.target.value)} placeholder="Exakter Itemname"/></label><label>Menge pro Run<input type="number" min="1" value={farmQty} onChange={e=>setFarmQty(e.target.value)}/></label><label>Stunden pro Run<input type="number" min="0.1" step="0.1" value={farmHours} onChange={e=>setFarmHours(e.target.value)}/></label><label>Kosten pro Stunde (G)<input type="number" min="0" value={farmCosts} onChange={e=>setFarmCosts(e.target.value)}/></label><button onClick={addFarm}><Plus size={15}/> Farmspot speichern</button></div>
-      {farms.map(f=>{const current=items.find(i=>i.name.toLowerCase()===f.itemName.toLowerCase());const price=current?.marketPrice||f.price;const perHour=(f.quantity*f.hours?f.quantity/f.hours:0)*price-f.costs;return <div className="farm-result" key={f.id}><div><strong>{f.name}</strong><small>{f.quantity} × {f.itemName} · {f.hours} Std.</small></div><strong>{fmt(perHour)} / Std.</strong><button onClick={()=>setFarms(old=>old.filter(x=>x.id!==f.id))} aria-label="Farmspot löschen"><Trash2 size={15}/></button></div>;})}
+      {farms.map(f=>{const current=items.find(i=>matchesItemName(i,f.itemName));const price=current?.marketPrice||f.price;const perHour=(f.quantity*f.hours?f.quantity/f.hours:0)*price-f.costs;return <div className="farm-result" key={f.id}><div><strong>{f.name}</strong><small>{f.quantity} × {f.itemName} · {f.hours} Std.</small></div><strong>{fmt(perHour)} / Std.</strong><button onClick={()=>setFarms(old=>old.filter(x=>x.id!==f.id))} aria-label="Farmspot löschen"><Trash2 size={15}/></button></div>;})}
       <p className="tool-note">Schätzung auf Basis deiner eingetragenen Menge und des Marktwerts. Nicht enthalten: Verkaufsgebühren, nicht verkaufte Ware, Konkurrenz oder Respawn-Zeiten.</p>
     </div>}
 
