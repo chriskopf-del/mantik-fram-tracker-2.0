@@ -224,3 +224,108 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .craft-material-row button { width:34px; height:36px; color:#c58b82; padding:0; }
 .craft-summary { margin-top:16px; }
 @media(max-width:700px) { .craft-form { grid-template-columns:1fr; }.craft-material-row { grid-template-columns:minmax(0,1fr) 90px 34px; gap:8px; }.craft-material-row>strong { grid-column:1/3; grid-row:2; padding:0; }.craft-material-row button { grid-column:3; grid-row:1; } }
+
+
+/* Mantik’s Live Tracker — modern analytics visual refresh */
+:root {
+  --bg:#090d14;
+  --panel:#111925;
+  --line:#243247;
+  --muted:#8796aa;
+  --text:#edf3fb;
+  --gold:#8eb8ff;
+  --blue:#65b8ee;
+}
+html,body { background-color:var(--bg); color:var(--text); }
+body {
+  background-image:
+    radial-gradient(ellipse at 12% -10%,rgba(54,111,190,.18),transparent 42%),
+    radial-gradient(ellipse at 90% 5%,rgba(103,83,190,.12),transparent 38%);
+}
+.app-shell { max-width:1500px; padding-left:clamp(18px,3vw,44px); padding-right:clamp(18px,3vw,44px); }
+.topbar { height:82px; border-bottom-color:rgba(143,174,214,.13); }
+.brand { gap:13px; }
+.brand-mark {
+  transform:none; border:1px solid #456a9b; border-radius:11px;
+  color:#b8d5ff; background:linear-gradient(145deg,#1d3554,#111d30);
+  box-shadow:0 5px 22px rgba(49,105,177,.16);
+}
+.brand-copy { letter-spacing:.12em; }
+.brand-copy strong { font-size:12px; letter-spacing:.16em; }
+.brand-copy small { color:#8ea6c5; letter-spacing:.19em; }
+.realm-label { color:#aabbd0; }
+.icon-button { border-color:#2b3b51; background:#121d2c; border-radius:10px; }
+.hero { padding:54px 0 30px; }
+.eyebrow,.section-kicker { color:#8eb8ff; letter-spacing:.16em; }
+.eyebrow-line { background:#456a9b; }
+h1 { font-size:clamp(36px,5.2vw,58px); letter-spacing:-.055em; }
+h1 span { color:#8eb8ff; }
+.hero-subtitle { color:#9aaac0; }
+.live-pill { border:1px solid rgba(79,174,132,.35); background:rgba(39,112,81,.12); color:#9de0bd; border-radius:999px; padding:8px 13px; }
+.offline-pill { border-color:rgba(212,107,95,.4); background:rgba(120,49,46,.13); color:#efaaa2; }
+.market-panel,.stat-card,.content-card,.tools-card {
+  background:linear-gradient(145deg,rgba(19,30,45,.98),rgba(14,22,34,.98));
+  border-color:#26364b; border-radius:13px;
+  box-shadow:0 12px 34px rgba(0,0,0,.13);
+}
+.market-panel { padding:11px; }
+.market-switch button,.faction-switch button,.view-tabs button,.tools-tabs button {
+  border-radius:8px; transition:all .16s ease;
+}
+.market-switch button.active,.view-tabs button.active,.tools-tabs button.active,.sort-tabs button.active {
+  background:rgba(71,125,194,.17); color:#b7d4ff; border-color:#456b9e;
+}
+.faction-switch button.selected { background:#1b2b40; border-color:#3a5473; color:#edf4ff; }
+.stats-grid { gap:14px; margin:16px 0; }
+.stat-card { min-height:104px; padding:19px; gap:15px; }
+.stat-icon { border-radius:11px; }
+.stat-icon.gold { color:#a9cbff; background:#1c3049; }
+.stat-icon.blue { color:#76c4f4; background:#183247; }
+.stat-icon.purple { color:#b8a5f4; background:#292744; }
+.stat-icon.red { color:#e79b9b; background:#38252e; }
+.stat-card span { color:#94a6bc; letter-spacing:.1em; }
+.stat-card strong { color:#f0f5fc; font-size:22px; letter-spacing:-.03em; }
+.stat-card small { color:#8191a6; }
+.content-card { margin-top:16px; }
+.content-heading { padding:26px 26px 21px; }
+.content-heading h2,.tools-heading h2 { color:#f0f5fc; letter-spacing:-.035em; }
+.content-heading p,.tools-heading p,.tool-content p { color:#93a3b8; }
+.refresh-button,.tool-form button {
+  background:rgba(67,117,181,.16); color:#b7d4ff; border-color:#456b9e; border-radius:8px;
+}
+.refresh-button:hover,.tool-form button:hover { background:rgba(75,139,213,.25); }
+.search-box,.select-box,.sort-tabs,.tool-form,.farmdb-filters label,.farmdb-filters input,.farmdb-filters select {
+  background:#0b1420; border-color:#293b52; border-radius:8px;
+}
+.search-box:focus-within { border-color:#5b8bc5; box-shadow:0 0 0 3px rgba(91,139,197,.12); }
+.sort-tabs button { border-radius:7px; }
+.sort-tabs button.active { background:rgba(71,125,194,.17); color:#b7d4ff; border-color:#456b9e; }
+.view-tabs button,.tools-tabs button { background:#0c1623; border-color:#293b52; }
+thead { background:#0d1724; }
+th { color:#8295ad; }
+td { border-top-color:rgba(144,170,204,.09); color:#b9c6d6; }
+.item-cell strong { color:#e8f0fa; }
+.item-link:hover strong { color:#a9cbff; }
+.price-cell,.ranking-value,.farmdb-drop span:last-child { color:#b8d4ff; }
+.demo-note,.farmdb-zone,.farmdb-intro>a,.farmdb-source a { color:#91baff; }
+.table-footer { border-top-color:#26364b; color:#8495aa; }
+.tools-card,.farmdb-card { border-radius:12px; }
+.tools-summary { background:rgba(17,27,41,.96); }
+.tools-inner { border-top-color:#26364b; }
+.tool-content h3 svg { color:#91baff; }
+.history-summary div,.price-chart,.tool-empty,.farmdb-card {
+  background:#0c1623; border-color:#2a3c53; border-radius:10px;
+}
+.history-summary strong { color:#b8d4ff; }
+.farmdb-card h4 { color:#edf3fb; }
+.farmdb-kind { color:#b7d4ff; border-color:#456b9e; background:rgba(71,125,194,.12); border-radius:6px; }
+.farmdb-mob { border-top-color:rgba(144,170,204,.1); }
+.farmdb-source { border-top-color:rgba(144,170,204,.1); }
+footer { color:#8292a7; }
+footer span:first-child,footer a { color:#9fc4ff; }
+.error-banner { border-radius:9px; }
+@media(max-width:800px) {
+  .app-shell { padding-left:15px; padding-right:15px; }
+  .hero { padding-top:38px; }
+  .stat-card { min-height:94px; }
+}
