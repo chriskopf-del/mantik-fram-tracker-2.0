@@ -3,10 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
-import recipeData from "../data/recipes.json";
-
-type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:string; materials:{id:number;name:string;quantity:number}[]; source:string };
-const recipes = recipeData as Recipe[];
 
 type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; quantity:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string };
@@ -62,7 +58,6 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [dropQty,setDropQty]=useState("1");
   const [dropPrice,setDropPrice]=useState("");
   const [dropSource,setDropSource]=useState("");
-  const [craftRecipeId,setCraftRecipeId]=useState("");
   const [craftOutputId,setCraftOutputId]=useState("");
   const [craftBatch,setCraftBatch]=useState("1");
   const [craftFee,setCraftFee]=useState("5");
@@ -146,9 +141,6 @@ export default function MarketInsights({items,realm,faction}:Props) {
 
   const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
   const craftOutput=items.find(i=>i.id===Number(craftOutputId));
-  const selectedRecipe=recipes.find(r=>r.recipeId===Number(craftRecipeId));
-  const missingRecipeMaterials=selectedRecipe?.materials.filter(m=>!items.some(i=>i.id===m.id))||[];
-  const loadRecipe=(id:string)=>{setCraftRecipeId(id);const recipe=recipes.find(r=>r.recipeId===Number(id));if(!recipe)return;setCraftOutputId(String(recipe.outputId));setCraftOutputPrice("");setCraftMaterials(recipe.materials.map(m=>({id:items.some(i=>i.id===m.id)?String(m.id):"",quantity:String(m.quantity)})));};
   const craftCount=Math.max(1,Number(craftBatch)||1);
   const craftMaterialRows=craftMaterials.map(row=>{
     const item=items.find(i=>i.id===Number(row.id));
@@ -216,15 +208,13 @@ export default function MarketInsights({items,realm,faction}:Props) {
     </div>}
 
     {tab==="crafting"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Wähle aus 1.573 WoW-Forever-Rezepten. Ausgabe und Reagenzien werden automatisch geladen; die Preise stammen aus dem aktuellen Umbral-Markt.</p></div></div>
+      <div className="farmdb-intro"><div><h3><Database size={17}/> Crafting-Rechner</h3><p>Wähle ein fertiges Item und füge die benötigten Materialien manuell hinzu. Die Preise stammen aus dem aktuellen Umbral-Markt.</p></div></div>
       <div className="tool-form craft-form">
-        <label>Rezept aus WoWhead-Datenbank<select value={craftRecipeId} onChange={e=>loadRecipe(e.target.value)}><option value="">Rezept auswählen oder manuell kalkulieren</option>{recipes.slice().sort((a,b)=>a.recipeName.localeCompare(b.recipeName)).map(r=><option key={r.recipeId} value={r.recipeId}>{r.recipeName} → {r.outputName}</option>)}</select></label>
-        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{selectedRecipe&&!items.some(i=>i.id===selectedRecipe.outputId)&&<option value={selectedRecipe.outputId}>{selectedRecipe.outputName} · kein Marktpreis</option>}{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
+        <label>Fertiges Item<select value={craftOutputId} onChange={e=>setCraftOutputId(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
         <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.1" value={craftFee} onChange={e=>setCraftFee(e.target.value)}/></label>
       </div>
-      {selectedRecipe&&<p className="tool-note">Rezeptdaten: {selectedRecipe.recipeName} · Ausgabe: {selectedRecipe.outputName} · <a href={selectedRecipe.source} target="_blank" rel="noreferrer">Quelle öffnen ↗</a>{missingRecipeMaterials.length>0&&` · ${missingRecipeMaterials.length} Material(ien) sind im aktuell geladenen Markt nicht verfügbar und müssen manuell ausgewählt werden.`}{!craftOutput&&" · Für das Ausgabe-Item liegt aktuell kein Marktpreis vor; du kannst ihn unten manuell eintragen."}</p>}
-      {selectedRecipe&&!craftOutput&&<label className="craft-output-price">Manueller Verkaufspreis des Ausgabe-Items (Gold)<input type="number" min="0" step="0.01" value={craftOutputPrice} onChange={e=>setCraftOutputPrice(e.target.value)} placeholder="z. B. 125.50"/></label>}
+      {craftOutput&&craftOutput.marketPrice<=0&&<label className="craft-output-price">Manueller Verkaufspreis des Ausgabe-Items (Gold)<input type="number" min="0" step="0.01" value={craftOutputPrice} onChange={e=>setCraftOutputPrice(e.target.value)} placeholder="z. B. 125.50"/></label>}
       <div className="craft-materials">
         <div className="tool-row"><div><h3>Materialien pro Herstellung</h3><p>Wähle jedes Material aus den geladenen Marktdaten und trage die benötigte Menge ein.</p></div><button onClick={addCraftMaterial}><Plus size={15}/> Material hinzufügen</button></div>
         {craftMaterials.map((row,index)=><div className="craft-material-row" key={index}>
@@ -240,7 +230,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <div><small>GEBÜHREN · {Number(craftFee)||0}%</small><strong>{fmt(craftFeeAmount)}</strong></div>
         <div><small>ERGEBNIS / CHARGE</small><strong className={craftNet>=0?"trend-up":"trend-down"}>{craftNet>=0?"+":""}{fmt(craftNet)}</strong></div>
       </div>}
-      {!craftReady&&<div className="tool-empty"><Database size={24}/><strong>Rezept konfigurieren</strong><span>Wähle das fertige Item und mindestens ein Material aus, um die Kalkulation zu sehen.</span></div>}
+      {!craftReady&&<div className="tool-empty"><Database size={24}/><strong>Crafting konfigurieren</strong><span>Wähle das fertige Item und mindestens ein Material aus, um die Kalkulation zu sehen.</span></div>}
       {craftReady&&<p className="tool-note">Rechnung auf Basis der aktuellen Marktwerte: Verkaufspreis minus eingestellte Auktionshausgebühr und Materialkosten. Rezept-Reagenzien stammen aus dem WoW-Forever-Datensatz; Preise aus dem aktuell geladenen Umbral-Markt. Nicht enthalten sind Einlagen, Herstellungsprocs, zusätzliche Kosten, Preisänderungen und nicht verkaufte Ware. Das Ergebnis ist eine Schätzung, kein garantierter Gewinn.</p>}
     </div>}
 
