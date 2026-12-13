@@ -160,3 +160,29 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 
 .farm-potential-mob-link { color:var(--text); text-decoration:none; text-decoration-color:rgba(217,189,125,.4); text-underline-offset:3px; }
 .farm-potential-mob-link:hover { color:var(--gold); text-decoration:underline; }
+
+
+/* Farm tool improvements */
+.farmdb-card-top { position:relative; }
+.farmdb-title-button { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.farmdb-title-button:hover { color:var(--gold); }
+.farm-favorite { display:grid; place-items:center; flex:0 0 28px; width:28px; height:28px; border:1px solid var(--line); border-radius:6px; background:#151a22; color:#87909d; cursor:pointer; }
+.farm-favorite.active { color:var(--gold); border-color:#66502c; background:#272219; }
+.farmdb-expand,.farmdb-favorites-filter { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:5px; background:#141a22; color:#c3ccd7; padding:7px 9px; font-size:10px; cursor:pointer; }
+.farmdb-expand { margin-top:10px; }
+.farmdb-expand:hover,.farmdb-favorites-filter:hover { border-color:#725a31; color:var(--gold); }
+.farmdb-count { display:inline-block; margin:0 12px 10px 0; color:var(--muted); font-size:10px; }
+.farmarea-select { width:100%; border:0; background:transparent; text-align:left; cursor:pointer; }
+.farmarea-select:hover,.farmarea-select.active { background:#272219; }
+.farmarea-select.active span { color:var(--gold); }
+.opportunity-list { display:grid; gap:6px; margin-top:14px; }
+.opportunity-row { display:grid; grid-template-columns:30px minmax(140px,1fr) auto auto auto; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:7px; background:#0d1117; font-size:11px; }
+.opportunity-name { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.opportunity-name strong { color:var(--text); overflow:hidden; text-overflow:ellipsis; }
+.opportunity-name small { color:var(--muted); font-size:9px; }
+.opportunity-row>strong:last-of-type { color:var(--gold); white-space:nowrap; }
+.opportunity-row a { color:var(--gold); text-decoration:none; white-space:nowrap; }
+.opportunity-row a:hover { text-decoration:underline; }
+.farmdb-drop a { color:var(--gold); text-decoration:none; }
+.farmdb-drop a:hover { text-decoration:underline; }
+@media(max-width:650px) { .opportunity-row { grid-template-columns:22px minmax(0,1fr) auto; gap:8px; }.opportunity-row>strong:last-of-type,.opportunity-row>a { grid-column:2/-1; }.farmdb-count { display:block; } }
