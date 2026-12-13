@@ -169,7 +169,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     {tab==="opportunities"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Items mit positivem 24h-Trend und tatsächlichen Verkäufen. Sortierung gewichtet Kursbewegung und Verkäufe pro Tag.</p></div></div>
       <div className="opportunity-list">{marketOpportunities.map((item,index)=><div className="opportunity-row" key={item.id}>
-        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{item.name}</strong><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {item.quantity.toLocaleString("de-DE")} im Angebot</small></div>
+        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{item.name}</strong><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag</small></div>
         <strong className={item.change24h>0?"trend-up":"muted"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}%</strong><strong>{fmt(item.marketPrice)}</strong><a href={item.url} target="_blank" rel="noreferrer">Markt ↗</a>
       </div>)}</div>
       <p className="tool-note">Das ist ein Beobachtungsfilter, keine Kauf- oder Gewinnempfehlung. Ein steigender Preis bei vielen Verkäufen kann auf Aktivität hindeuten; Gebühren, Preismanipulation und tatsächliche Verkaufserlöse sind nicht bekannt.</p>
