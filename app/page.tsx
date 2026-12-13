@@ -59,9 +59,11 @@ export default function Home() {
   }, [market, faction, reload]);
 
   const items = useMemo(() => {
-    const filtered = (data?.items || []).filter((item) =>
-      item.name.toLowerCase().includes(query.toLowerCase())
-    );
+    const filtered = (data?.items || []).filter((item) => {
+      const itemName = item.name.trim();
+      const isRecipe = /^(rezept|recipe)\s*:/i.test(itemName);
+      return !isRecipe && itemName.toLowerCase().includes(query.toLowerCase());
+    });
     return filtered.sort((a, b) => sort === "name"
       ? a.name.localeCompare(b.name, "de")
       : sort === "trend" ? b.change24h - a.change24h
