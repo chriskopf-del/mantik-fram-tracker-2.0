@@ -152,3 +152,7 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .farm-potential-value strong { color:var(--gold); font-size:14px; white-space:nowrap; }
 .farm-potential-detail { grid-column:2/-1; display:flex; flex-wrap:wrap; gap:6px 12px; color:#9da9b7; font-size:9px; }
 @media(max-width:600px) { .farm-potential-row { grid-template-columns:24px minmax(0,1fr) auto; padding:10px 8px; }.farm-potential-detail { grid-column:1/-1; padding-left:34px; } }
+
+
+.farm-potential-item-link { color:#d9bd7d; text-decoration:underline; text-decoration-color:rgba(217,189,125,.35); text-underline-offset:2px; cursor:pointer; }
+.farm-potential-item-link:hover { color:#f2d89e; text-decoration-color:currentColor; }
