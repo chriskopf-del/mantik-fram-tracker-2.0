@@ -9,7 +9,7 @@ type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:
 const recipes = recipeData as Recipe[];
 
 type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; quantity:number; url:string };
-type Props = { items:Item[]; realm:string; faction:string };
+type Props = { items:Item[]; realm:string; faction:string; priceHistory:Record<number,Snapshot[]> };
 type Snapshot = { at:number; price:number };
 type AlertRule = { id:string; itemId:number; itemName:string; target:number; active:boolean; fired:boolean };
 type Farm = { id:string; name:string; itemName:string; quantity:number; hours:number; costs:number; price:number };
@@ -34,7 +34,7 @@ const matchesItemName = (item:Item, name:string) => {
   return !!target && (normalizeItemName(item.name)===target || normalizeItemName(item.nameEn||"")===target);
 };
 
-export default function MarketInsights({items,realm,faction}:Props) {
+export default function MarketInsights({items,realm,faction,priceHistory}:Props) {
   const storageKey=keyFor(realm,faction);
   const [tab,setTab]=useState("history");
   const [farmSearch,setFarmSearch]=useState("");
@@ -137,8 +137,21 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
-  const marketOpportunities=[...items].filter(i=>isLiquidMarketCandidate(i)&&i.change24h>=2).sort((a,b)=>(b.change24h*Math.log1p(b.soldPerDay))-(a.change24h*Math.log1p(a.soldPerDay))).slice(0,20);
-  const marketOpportunityPool=items.filter(i=>isLiquidMarketCandidate(i)&&i.change24h>=2).length;
+  const marketOpportunityRows=items.flatMap(item=>{
+    const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=Date.now()-7*24*60*60*1000&&point.price>0).sort((a,b)=>a.at-b.at);
+    if(item.marketPrice<10000||item.minPrice<=0||item.quantity<3||item.soldPerDay<1||samples.length<4||samples[samples.length-1].at-samples[0].at<3*24*60*60*1000)return [];
+    const sorted=samples.map(point=>point.price).sort((a,b)=>a-b);
+    const mid=Math.floor(sorted.length/2);
+    const reference=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+    if(reference<=0)return [];
+    const discount=(reference-item.marketPrice)/reference*100;
+    const netResale=reference*(1-feeRate);
+    const flipMargin=(netResale-item.minPrice)/item.minPrice*100;
+    if(discount<15||flipMargin<15)return [];
+    return [{item,reference,discount,flipMargin,netResale,samples:samples.length}];
+  }).sort((a,b)=>(b.flipMargin+b.discount)-(a.flipMargin+a.discount)).slice(0,20);
+  const marketOpportunities=marketOpportunityRows;
+  const marketOpportunityPool=marketOpportunityRows.length;
   const toggleFarmFavorite=(id:string)=>setFarmFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const visibleFarmSpots=farmSpots.filter(spot=>{
     const q=farmSearch.toLowerCase();
@@ -270,12 +283,13 @@ export default function MarketInsights({items,realm,faction}:Props) {
     </div>}
 
     {tab==="opportunities"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Nur ausreichend liquide Items: mindestens 1 Verkauf/Tag, 3 Angebote, mindestens 1 G Marktwert und ein plausibler 24h-Trend zwischen +2 % und +100 %. Sortiert nach Kursbewegung und Handelsaktivität.</p></div></div>
-      <div className="opportunity-list">{marketOpportunities.map((item,index)=><div className="opportunity-row" key={item.id}>
-        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{item.name}</strong><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag</small></div>
-        <strong className={item.change24h>0?"trend-up":"muted"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}%</strong><strong>{fmt(item.marketPrice)}</strong><a href={item.url} target="_blank" rel="noreferrer">Markt ↗</a>
+      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Zeigt nur mögliche Kauf-/Flip-Kandidaten mit mindestens 4 Preispunkten über mindestens 3 Tage, mindestens 1 Verkauf/Tag und 3 Angeboten. Der aktuelle Marktwert muss mindestens 15 % unter dem 7-Tage-Median liegen; der rechnerische Wiederverkauf muss nach Gebühr mindestens 15 % Marge bieten.</p></div></div>
+      <div className="opportunity-list">{marketOpportunities.map((row,index)=><div className="opportunity-row" key={row.item.id}>
+        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{row.item.name}</strong><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.samples} Preispunkte</small></div>
+        <strong className="trend-up">−{row.discount.toLocaleString("de-DE",{maximumFractionDigits:1})}% zum 7T-Median</strong><strong>{fmt(row.item.minPrice)}</strong><a href={row.item.url} target="_blank" rel="noreferrer">Markt ↗</a>
+        <small>Referenz {fmt(row.reference)} · rechnerische Flip-Marge {row.flipMargin.toLocaleString("de-DE",{maximumFractionDigits:1})}% nach {Math.round(feeRate*100)}% Gebühr</small>
       </div>)}</div>
-      <p className="tool-note">{marketOpportunities.length} passende Items gefunden. Extremwerte, sehr geringe Angebotsmengen und schwach gehandelte Items werden bewusst ausgefiltert. Das ist ein Beobachtungsfilter, keine Kauf- oder Gewinnempfehlung; Gebühren, Preismanipulation und tatsächliche Verkaufserlöse sind nicht bekannt.</p>
+      <p className="tool-note">{marketOpportunities.length} Kandidaten erfüllen aktuell alle Filter. Grundlage ist der Median der gemeinsamen Preishistorie der letzten 7 Tage. Die Marge kalkuliert den Einkauf zum niedrigsten Angebot und einen möglichen Wiederverkauf zum historischen Median abzüglich der eingestellten Gebühr. Das ist eine rechnerische Chance, kein garantierter Verkauf: Gebührenannahme, Preisrückkehr, Nachfrage und tatsächliche Verkaufserlöse können abweichen. Ohne genügend Historie wird ein Item bewusst nicht angezeigt.</p>
     </div>}
 
     {tab==="crafting"&&<div className="tool-content">
