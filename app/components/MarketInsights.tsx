@@ -28,6 +28,7 @@ const normalizeItemName = (value:string) => value
   .replace(/^(rezept|recipe)\s*:\s*/i,"")
   .replace(/[^a-z0-9]+/g,"");
 const hasReliableTrend = (item:Item) => item.marketPrice>=1000 && item.minPrice>0 && item.quantity>0 && Number.isFinite(item.change24h) && Math.abs(item.change24h)<=500;
+const isLiquidMarketCandidate = (item:Item) => hasReliableTrend(item) && item.marketPrice>=10000 && item.quantity>=3 && item.soldPerDay>=1 && Math.abs(item.change24h)<=100;
 const matchesItemName = (item:Item, name:string) => {
   const target=normalizeItemName(name);
   return !!target && (normalizeItemName(item.name)===target || normalizeItemName(item.nameEn||"")===target);
@@ -200,7 +201,6 @@ export default function MarketInsights({items,realm,faction}:Props) {
     return {recipe,output,cost,profit,margin:profit/output.marketPrice*100,auctionFee};
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
   const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0).slice(0,5);
-  const isLiquidMarketCandidate=(item:Item)=>hasReliableTrend(item)&&item.marketPrice>=10000&&item.quantity>=3&&item.soldPerDay>=1&&Math.abs(item.change24h)<=100;
   const assistantMarket=[...items].filter(item=>isLiquidMarketCandidate(item)&&item.change24h<=-2).sort((a,b)=>b.change24h-a.change24h).slice(0,5);
   const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",name:"",quantity:"1"}]);
   const addAlert=()=>{
