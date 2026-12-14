@@ -178,6 +178,12 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:22px 2px
 .opportunity-list { display:grid; gap:6px; margin-top:14px; }
 .opportunity-row { display:grid; grid-template-columns:30px minmax(140px,1fr) auto auto auto; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:7px; background:#0d1117; font-size:11px; }
 .opportunity-name { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.opportunity-status { margin-top:14px; padding:22px; text-align:center; }
+.opportunity-status>strong { color:var(--text); }
+.opportunity-status>span { max-width:680px; }
+.opportunity-status>small { color:var(--muted); font-size:10px; }
+.opportunity-progress { width:min(420px,100%); height:7px; margin:4px auto; overflow:hidden; border:1px solid var(--line); border-radius:99px; background:#080d14; }
+.opportunity-progress>span { display:block; height:100%; border-radius:99px; background:var(--gold); transition:width .25s ease; }
 .opportunity-name strong { color:var(--text); overflow:hidden; text-overflow:ellipsis; }
 .opportunity-name small { color:var(--muted); font-size:9px; }
 .opportunity-row>strong:last-of-type { color:var(--gold); white-space:nowrap; }
