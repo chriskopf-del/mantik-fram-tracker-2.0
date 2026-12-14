@@ -351,6 +351,22 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
           </>:<p className="tool-note">Keine bewertbaren Farm-Drops für dein Level.</p>}
         </article>
       </div>
+      <section className="assistant-farm-comparison">
+        <div className="assistant-farm-comparison-heading">
+          <div><h3>Die fünf besten Farm-Kandidaten</h3><p>Sortiert nach theoretischem Brutto-Warenwert pro Stunde mit deiner eingestellten Killrate.</p></div>
+          <small>{assistantFarm.length} von {farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)).length} bewertbaren Kandidaten</small>
+        </div>
+        {assistantFarm.length?assistantFarm.map((farm,index)=><article className="assistant-farm-candidate" key={farm.id}>
+          <div className="assistant-farm-candidate-rank">#{index+1}</div>
+          <div className="assistant-farm-candidate-main">
+            <strong>{farm.mob}</strong>
+            <span>{farm.zone} · Level {farm.minLevel}–{farm.maxLevel} · {farm.evidence}</span>
+            <div className="assistant-farm-candidate-drops">{farm.pricedDrops.slice(0,4).map(drop=><span key={drop.item}>{drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}{drop.measured?" · gemessen":" · Schätzung"}</span>)}</div>
+          </div>
+          <div className="assistant-farm-candidate-value"><strong>{fmt(farm.goldPerHour)}</strong><small>G / Std.</small></div>
+        </article>):<p className="tool-note">Für dieses Level wurden keine Farm-Kandidaten mit aktuellen Marktpreisen gefunden.</p>}
+        <p className="tool-note">Wichtig: Die Killrate ({assistantKills}/Std.) wird für jeden Mob gleich angenommen. Die Liste vergleicht nur die in unserer Datenbank hinterlegten Kandidaten. Dropchancen können Umbral-Schätzungen sein; Laufwege, Respawns, Konkurrenz, Gebühren und tatsächliche Verkaufserlöse sind nicht berücksichtigt.</p>
+      </section>
       <div className="assistant-evidence-grid">
         <article className="assistant-evidence-card">
           <small>THEORETISCHER KANDIDAT</small>
