@@ -43,6 +43,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [farmKind,setFarmKind]=useState("all");
   const [farmProfession,setFarmProfession]=useState("all");
   const [farmAreaFilter,setFarmAreaFilter]=useState("");
+  const [mapContinent,setMapContinent]=useState("Kalimdor");
+  const [mapZone,setMapZone]=useState("Azshara");
   const [expandedSpot,setExpandedSpot]=useState("");
   const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
@@ -196,6 +198,9 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
   const mobFarmSpots = farmSpots.filter(spot=>spot.kind==="mob");
+  const mapZones=farmAreas.filter(area=>area.type==="zone"&&area.continent===mapContinent);
+  const mapZoneSpots=farmSpots.filter(spot=>spot.zone===mapZone||(spot.zones||[]).includes(mapZone));
+  const mapZoneDrops=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({drop,mob,spot,item:items.find(item=>matchesItemName(item,drop.item))}))));
   const allMobDrops = mobFarmSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({ ...drop, zone:spot.zone, mob:mob.name, source:spot.sourceLabel }))));
   const pricedDropNames = new Set(allMobDrops.filter(drop=>items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item));
   const farmDropCoverage = pricedDropNames.size;
@@ -270,7 +275,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     setDropName("");setDropSource("");setDropPrice("");
   };
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -373,6 +378,26 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       <p className="tool-note">Alarme werden geprüft, wenn die Seite geöffnet ist und neue Marktdaten geladen werden. Keine Push-Benachrichtigung im Hintergrund.</p>
     </div>}
 
+
+    {tab==="farmmap"&&<div className="tool-content">
+      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Farmkarten-Navigator · WoW Forever</h3><p>Wähle Kontinent und Gebiet, um hinterlegte Farmspots, Mobs, Drops und aktuelle Auktionshauspreise zu sehen. Die Gebietsübersicht ist schematisch; die exakte Position der Farmspots ist in den Quelldaten nicht hinterlegt.</p></div><a href="https://theforeverera.com/en/map/" target="_blank" rel="noreferrer">Karte mit Weltpositionen ↗</a></div>
+      <div className="farmmap-continent-switch">
+        {(["Kalimdor","Eastern Kingdoms","Other"] as const).map(continent=><button key={continent} className={mapContinent===continent?"active":""} onClick={()=>{setMapContinent(continent);const first=farmAreas.find(area=>area.type==="zone"&&area.continent===continent);setMapZone(first?.name||"");}}>{continent==="Other"?"Weitere Gebiete":continent}</button>)}
+      </div>
+      <div className="farmmap-layout">
+        <section className="farmmap-zone-panel"><div className="farmmap-panel-heading"><strong>{mapContinent==="Other"?"Weitere Gebiete":mapContinent}</strong><small>{mapZones.length} Gebiete</small></div><div className="farmmap-zone-grid">
+          {mapZones.map(area=>{const count=farmSpots.filter(spot=>spot.zone===area.name||(spot.zones||[]).includes(area.name)).length;return <button key={area.id} className={"farmmap-zone "+(mapZone===area.name?"active":"")} onClick={()=>setMapZone(area.name)}><span>{area.name}</span><small>{count?count+" Farmspot"+(count===1?"":"s"):"Noch keine Farmspots"}{area.minLevel&&area.maxLevel?" · Lv. "+area.minLevel+"–"+area.maxLevel:""}</small></button>;})}
+        </div></section>
+        <section className="farmmap-detail"><div className="farmmap-panel-heading"><div><strong>{mapZone||"Gebiet auswählen"}</strong><small>{mapZoneSpots.length} hinterlegte Farmspots</small></div><button className="farmdb-expand" onClick={()=>{setFarmAreaFilter(mapZone);setTab("farmdb");}}>In Datenbank öffnen ↗</button></div>
+          {mapZoneSpots.length?mapZoneSpots.map(spot=><article className="farmmap-spot" key={spot.id}>
+            <div className="farmmap-spot-heading"><div><strong>{spot.mobs.map(mob=>mob.name).join(" · ")}</strong><small>{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}{spot.profession?" · "+spot.profession:""}</small></div><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={14} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button></div>
+            {spot.note&&<p>{spot.note}</p>}<div className="farmmap-drop-list">{spot.mobs.flatMap(mob=>mob.drops.map(drop=>{const live=items.find(item=>matchesItemName(item,drop.item));return <div className="farmmap-drop" key={mob.name+"-"+drop.item}><span>{drop.item}<small>{mob.name} · {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{drop.quantity&&drop.quantity!==1?" · Ø "+drop.quantity+" Stück":""}</small></span><strong>{live?.marketPrice?fmt(live.marketPrice):"Kein Marktpreis"}</strong>{live?.url&&<a href={live.url} target="_blank" rel="noreferrer">Markt ↗</a>}</div>;}))}</div>
+            <div className="farmdb-source"><span>{spot.evidence} · {spot.sourceLabel}</span><a href={spot.source} target="_blank" rel="noreferrer">Quelle ↗</a></div>
+          </article>):<div className="tool-empty"><MapPin size={22}/><strong>Noch keine konkreten Farmspots</strong><span>Dieses Gebiet ist im Gebietsindex vorhanden, aber die Datenbank enthält dafür noch keine Mob- oder Drop-Einträge.</span></div>}
+        </section>
+      </div>
+      <p className="tool-note">Marktpreise beziehen sich auf den aktuell gewählten Realm und die Fraktion. Dropchancen sind Umbral-Schätzungen. Ein fehlender Preis bedeutet, dass kein passendes Item in den geladenen Marktdaten gefunden wurde. Es werden bewusst keine erfundenen Kartenkoordinaten angezeigt.</p>
+    </div>}
 
     {tab==="farmdb"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><MapPin size={17}/> Farmspot-Datenbank · WoW Forever</h3><p>{farmSpots.length} konkrete Farmspots mit Mob-Leveln und Dropchancen. Werte stammen aus der aktuellen Umbral-Auswertung und sind Schätzungen, keine garantierten Loot-Raten.</p></div><a href="https://umbralmarket.com/forever/gold/farming-spots" target="_blank" rel="noreferrer">Vollständige Gebietsliste ↗</a></div>
