@@ -206,6 +206,14 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     const evidence=measuredCount===pricedDrops.length&&measuredCount>0?"Everloot-Messdaten":measuredCount>0?"Everloot + Umbral":"Umbral-Schätzung";
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, minLevel:spot.minLevel, maxLevel:spot.maxLevel, kind:spot.kind, profession:spot.profession, expectedPerKill:expectedPerWindow, expectedPerWindow, goldPerHour:expectedPerWindow*farmKills, pricedDrops, totalDrops:mob.drops.length, measuredCount, evidence };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
+  const farmResourcePotential=farmSpots.filter(spot=>spot.kind!=="mob").flatMap(spot=>spot.mobs.map(mob=>{
+    const drops=mob.drops.map(drop=>{
+      const live=items.find(item=>item.marketPrice>0&&matchesItemName(item,drop.item));
+      return {...drop,price:live?.marketPrice||0};
+    }).filter(drop=>drop.price>0);
+    const valuePerNode=drops.reduce((sum,drop)=>sum+drop.price*0.95*(drop.quantity||1)*drop.chance/100,0);
+    return {id:spot.id+"-"+mob.name,zone:spot.zone,mob:mob.name,kind:spot.kind,profession:spot.profession,skill:spot.skill,zones:spot.zones||[],valuePerNode,drops};
+  })).filter(row=>row.valuePerNode>0).sort((a,b)=>b.valuePerNode-a.valuePerNode);
   const mobFarmSpots = farmSpots.filter(spot=>spot.kind==="mob");
   const mapZones=farmAreas.filter(area=>area.type==="zone"&&area.continent===mapContinent);
   const mapZoneSpots=farmSpots.filter(spot=>spot.zone===mapZone||(spot.zones||[]).includes(mapZone));
@@ -353,7 +361,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       </div>
       <section className="assistant-farm-comparison">
         <div className="assistant-farm-comparison-heading">
-          <div><h3>Die fünf besten Farm-Kandidaten</h3><p>Sortiert nach theoretischem Brutto-Warenwert pro Stunde mit deiner eingestellten Killrate.</p></div>
+          <div><h3>Die fünf besten Farm-Kandidaten</h3><p>Sortiert nach geschätztem Warenwert nach 5 % Auktionshausgebühr pro Stunde – mit deiner angenommenen Killrate.</p></div>
           <small>{assistantFarm.length} von {farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)).length} bewertbaren Kandidaten</small>
         </div>
         {assistantFarm.length?assistantFarm.map((farm,index)=><article className="assistant-farm-candidate" key={farm.id}>
@@ -366,6 +374,14 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
           <div className="assistant-farm-candidate-value"><strong>{fmt(farm.goldPerHour)}</strong><small>G / Std.</small></div>
         </article>):<p className="tool-note">Für dieses Level wurden keine Farm-Kandidaten mit aktuellen Marktpreisen gefunden.</p>}
         <p className="tool-note">Wichtig: Die Killrate ({assistantKills}/Std.) wird für jeden Mob gleich angenommen. Die Liste vergleicht nur die in unserer Datenbank hinterlegten Kandidaten. Der rechnerische Dropwert zieht pauschal 5 % Auktionshausgebühr ab. Dropchancen sind Umbral-Schätzungen; Laufwege, Respawns, Konkurrenz, Verkaufswahrscheinlichkeit und tatsächliche Verkaufserlöse sind nicht berücksichtigt.</p>
+      </section>
+      <section className="assistant-farm-comparison">
+        <div className="assistant-farm-comparison-heading"><div><h3>Sammeln & Kürschnern</h3><p>Separat ausgewiesen: Wert je erfolgreichem Knoten bzw. je Kürschnervorgang – nicht pro Stunde.</p></div></div>
+        {farmResourcePotential.length?farmResourcePotential.map((row,index)=><article className="assistant-farm-candidate" key={row.id}>
+          <div className="assistant-farm-candidate-rank">#{index+1}</div>
+          <div className="assistant-farm-candidate-main"><strong>{row.mob}</strong><span>{row.profession||"Ressource"} · {row.zones.length?row.zones.join(", "):row.zone}{row.skill?" · Skill "+row.skill:""}</span><div className="assistant-farm-candidate-drops">{row.drops.slice(0,3).map(drop=><span key={drop.item}>{drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div></div>
+          <div className="assistant-farm-candidate-value"><strong>{fmt(row.valuePerNode)}</strong><small>je Knoten / Skin</small></div>
+        </article>):<p className="tool-note">Für Sammeln und Kürschnern liegen aktuell keine passenden Marktpreise vor.</p>}
       </section>
       <div className="assistant-evidence-grid">
         <article className="assistant-evidence-card">
