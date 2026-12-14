@@ -19,6 +19,12 @@ type Drop = { id:string; itemName:string; chance:number; quantity:number; price:
 const read = <T,>(key:string, fallback:T):T => {
   try { const raw=localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
 };
+const write = (key:string,value:unknown) => {
+  try { localStorage.setItem(key,JSON.stringify(value)); return true; } catch (error) {
+    console.warn("Mantik Tracker: lokaler Speicher nicht verfügbar oder voll.",error);
+    return false;
+  }
+};
 const fmt = (c:number) => c>0 ? (c/10000).toLocaleString("de-DE",{maximumFractionDigits:2})+" G" : "—";
 const keyFor = (realm:string,faction:string) => "mantik-tools-"+realm+"-"+faction;
 const normalizeItemName = (value:string) => value
@@ -101,7 +107,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
   useEffect(()=>{
     if(craftHydratedKey!==storageKey)return;
-    localStorage.setItem(storageKey+":crafting",JSON.stringify({outputId:craftOutputId,batch:craftBatch,outputPrice:craftOutputPrice,materials:craftMaterials}));
+    write(storageKey+":crafting",{outputId:craftOutputId,batch:craftBatch,outputPrice:craftOutputPrice,materials:craftMaterials});
   },[storageKey,craftHydratedKey,craftOutputId,craftBatch,craftOutputPrice,craftMaterials]);
 
   useEffect(()=>{
@@ -132,13 +138,13 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     });
   },[items]);
 
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":history",JSON.stringify(history)); },[history,storageKey,hydratedKey]);
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":favorites",JSON.stringify(favorites)); },[favorites,storageKey,hydratedKey]);
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":alerts",JSON.stringify(alerts)); },[alerts,storageKey,hydratedKey]);
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farms",JSON.stringify(farms)); },[farms,storageKey,hydratedKey]);
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":drops",JSON.stringify(drops)); },[drops,storageKey,hydratedKey]);
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farm-favorites",JSON.stringify(farmFavorites)); },[farmFavorites,storageKey,hydratedKey]);
-  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farm-route",JSON.stringify(mapRouteIds)); },[mapRouteIds,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":history",Object.fromEntries(Object.entries(history).slice(-300).map(([id,points])=>[id,points.slice(-500)]))); },[history,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":favorites",favorites); },[favorites,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":alerts",alerts); },[alerts,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farms",farms); },[farms,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":drops",drops); },[drops,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farm-favorites",farmFavorites); },[farmFavorites,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farm-route",mapRouteIds); },[mapRouteIds,storageKey,hydratedKey]);
 
   useEffect(()=>{
     if(!items.length) return;
