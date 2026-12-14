@@ -318,10 +318,13 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     {tab==="assistant"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><Star size={17}/> Dein Gold-Assistent</h3><p>Konkrete Möglichkeiten aus den aktuell geladenen Marktpreisen, Rezeptdaten und Farmspot-Schätzungen. Die Empfehlungen wechseln mit Realm und Fraktion.</p></div></div>
       <div className="farmdb-filters">
-        <label>Spielzeit (Minuten)<input type="number" min="5" max="480" step="5" value={assistantMinutes} onChange={e=>setAssistantMinutes(e.target.value)}/></label>
         <label>Verfügbares Gold<input type="number" min="0" step="50" value={assistantBudget} onChange={e=>setAssistantBudget(e.target.value)}/></label>
         <label>Geschätzte Kills pro Stunde<input type="number" min="1" max="2000" step="10" value={farmKillsPerHour} onChange={e=>setFarmKillsPerHour(e.target.value)}/></label>
         <span>Aktiv: {realm.toUpperCase()} · {faction==="all"?"Alle Fraktionen":faction==="alliance"?"Allianz":faction==="horde"?"Horde":"Neutral"}</span>
+      </div>
+      <div className="assistant-duration-picker">
+        <strong>Wie lange möchtest du farmen?</strong>
+        <div>{[["30","30 Min."],["60","1 Stunde"],["120","2 Stunden"],["600","10 Stunden"]].map(([value,label])=><button type="button" key={value} className={assistantMinutes===value?"active":""} onClick={()=>setAssistantMinutes(value)}>{label}</button>)}</div>
       </div>
       <div className="history-summary">
         <div><small>ZEITFENSTER</small><strong>{assistantTime} Min.</strong></div>
@@ -329,8 +332,18 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <div><small>RENTABLE REZEPTE</small><strong>{assistantCrafts.length}</strong></div>
         <div><small>BEWERTBARE FARMS</small><strong>{assistantFarm.length}</strong></div>
       </div>
+      <div className="assistant-duration-results">
+        {[30,60,120,600].map(minutes=>{
+          const best=assistantFarm[0];
+          return <div className="assistant-duration-card" key={minutes}>
+            <small>{minutes===30?"KURZE SESSION":minutes===60?"STANDARD-SESSION":minutes===120?"LÄNGERE SESSION":"LANGER FARM-BLOCK"}</small>
+            <h3>{minutes===30?"30 Minuten":minutes===60?"1 Stunde":minutes===120?"2 Stunden":"10 Stunden"}</h3>
+            {best?<><strong className="assistant-duration-value">{fmt(best.goldPerHour*minutes/60)}</strong><span className="tool-note">Geschätzter Brutto-Warenwert</span><b>{best.mob} · {best.zone}</b><small className="assistant-icons">{best.pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item} · {fmt(drop.price)}</span>)}</small></>:<p className="tool-note">Keine bewertbaren Farm-Drops für dein Level.</p>}
+          </div>;
+        })}
+      </div>
+      <p className="tool-note">Vergleich auf Basis der aktuell geladenen AH-Preise und deiner Kill-Schätzung ({assistantKills}/Stunde). Die vier Zeitfenster zeigen den hochgerechneten Brutto-Warenwert. Da uns noch gemessene Respawn-, Laufweg- und Konkurrenzdaten fehlen, kann derselbe Farmspot in mehreren Zeitfenstern vorne liegen. Preise und Dropchancen sind Schätzwerte, kein garantierter Verkaufserlös.</p>
       <div className="movers-grid">
-        <div><h3><Pickaxe size={17}/> Was farmen?</h3>{assistantFarm.slice(0,3).map((row,index)=><div className="mover-row assistant-farm-row" key={row.id}><span className="assistant-row-main"><span>#{index+1} {row.mob} · {row.zone}</span><small className="assistant-icons">{row.pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item}</span>)}</small></span><strong>{fmt(row.goldPerHour*assistantTime/60)}</strong></div>)}{!assistantFarm.length&&<p className="tool-note">Noch keine Farm-Drops mit zuordenbarem Marktpreis.</p>}<p className="tool-note">Geschätzter Brutto-Warenwert für {assistantTime} Minuten, basierend auf {assistantKills} Kills/Stunde. Dropchancen sind Schätzungen.</p></div>
         <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row assistant-item-row" key={row.recipe.recipeId}><span className="assistant-row-main"><span className="assistant-item-title">{row.output.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.output.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>#{index+1} {row.output.name}</span></span><small>Material {fmt(row.cost)} · Gebühr {fmt(row.auctionFee)} · Nettomarge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Nettomarge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien und die eingestellte Auktionshausgebühr ({auctionFeePercent} %). Keine Verkaufsgarantie eingerechnet.</p></div>
       </div>
       <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.map(row=><div className="mover-row assistant-item-row" key={row.item.id}><span className="assistant-row-main"><span className="assistant-item-title">{row.item.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.item.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>{row.item.name}</span></span><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.discount.toLocaleString("de-DE",{maximumFractionDigits:1})}% unter 3T-Median · Score {row.score}</small></span><strong>{fmt(row.item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Es werden nur liquide Items mit mindestens 4 Preispunkten, mindestens 5 % Abstand zum 3-Tage-Median und begrenzter Preisspanne angezeigt. Der Score berücksichtigt Rabatt, Verkäufe, Angebote und Schwankung. Ein niedrigerer Preis ist kein Nachweis für eine Erholung.</p></div>
