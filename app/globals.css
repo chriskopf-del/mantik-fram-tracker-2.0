@@ -329,3 +329,14 @@ footer span:first-child,footer a { color:#9fc4ff; }
   .hero { padding-top:38px; }
   .stat-card { min-height:94px; }
 }
+
+
+/* Gold Assistant item icon layout */
+.assistant-row-main { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.assistant-item-title { display:flex; align-items:center; gap:8px; min-width:0; }
+.assistant-item-title img,.assistant-icon-item img { width:28px; height:28px; flex:0 0 28px; object-fit:cover; border:1px solid #35445a; border-radius:5px; background:#111925; }
+.assistant-icon-item { display:inline-flex; align-items:center; gap:5px; margin-right:9px; color:#9aa8bb; font-size:10px; }
+.assistant-icon-item img { width:20px; height:20px; flex-basis:20px; }
+.assistant-icons { display:flex; flex-wrap:wrap; align-items:center; gap:3px 0; }
+.assistant-item-row,.assistant-farm-row { align-items:center; gap:12px; }
+.assistant-item-row > strong,.assistant-farm-row > strong { flex:0 0 auto; }
