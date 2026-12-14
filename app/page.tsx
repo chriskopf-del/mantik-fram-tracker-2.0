@@ -173,7 +173,7 @@ export default function Home() {
         </div>
       </section>
 
-      <MarketInsights items={data?.items || []} realm={market} faction={faction} />
+      <MarketInsights items={data?.items || []} realm={market} faction={faction} priceHistory={priceHistory} />
 
       {error && <div className="error-banner">{error} <button onClick={() => setReload((value) => value + 1)}>Erneut versuchen</button></div>}
 
