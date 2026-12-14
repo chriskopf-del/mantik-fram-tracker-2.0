@@ -296,7 +296,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Zeigt nur mögliche Kauf-/Flip-Kandidaten mit mindestens 4 Preispunkten über mindestens 3 Tage, mindestens 1 Verkauf/Tag und 3 Angeboten. Der aktuelle Marktwert muss mindestens 15 % unter dem 7-Tage-Median liegen; der rechnerische Wiederverkauf muss nach Gebühr mindestens 15 % Marge bieten.</p></div></div>
       {!marketOpportunities.length&&<div className="tool-empty opportunity-status">
         <TrendingUp size={24}/>
-        <strong>{opportunityHistoryReady===0?"Preishistorie wird aufgebaut":"Aktuell keine passenden Marktchancen"}</strong>
+        <strong>{opportunityEligibleItems.length===0?"Noch keine ausreichend liquiden Items":opportunityHistoryReady===0?"Preishistorie wird aufgebaut":"Aktuell keine passenden Marktchancen"}</strong>
         <span>{opportunityEligibleItems.length===0
           ?"Aktuell gibt es in diesem Realm und dieser Fraktion keine Items, die bereits die Mindestanforderungen an Marktwert, Angebote und Verkäufe erfüllen."
           :opportunityHistoryReady===0
