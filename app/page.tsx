@@ -92,7 +92,6 @@ export default function Home() {
         if (!response.ok) throw new Error(result.error || "Marktdaten konnten nicht geladen werden.");
         if (active) {
           setData(result);
-          setLoadedMarketKey(market + "-" + faction);
           setLastFetchedAt(Date.now());
         }
       } catch (err) {
