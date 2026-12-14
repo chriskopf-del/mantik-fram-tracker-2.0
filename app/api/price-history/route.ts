@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     select: "item_id,market_price,captured_at",
     realm: `eq.${realm}`,
     faction: `eq.${faction}`,
-    captured_at: `gte.${new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString()}`,
+    captured_at: `gte.${new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()}`,
     item_id: `in.(${ids.join(",")})`,
     order: "captured_at.asc",
     limit: "10000"
@@ -53,7 +53,17 @@ export async function GET(request: Request) {
       snapshots.push(...page);
       if (page.length < 1000) break;
     }
-    return NextResponse.json({ snapshots });
+    // Sample the 90-day history to one point per four-hour bucket.
+    // This keeps charts responsive while preserving long-term price movement.
+    const buckets = new Map<string, { item_id:number; market_price:number; captured_at:string }>();
+    for (const snapshot of snapshots) {
+      const bucket = Math.floor(new Date(snapshot.captured_at).getTime() / (4 * 60 * 60 * 1000));
+      buckets.set(`${snapshot.item_id}:${bucket}`, snapshot);
+    }
+    const sampled = Array.from(buckets.values()).sort((a,b) =>
+      a.item_id-b.item_id || a.captured_at.localeCompare(b.captured_at)
+    );
+    return NextResponse.json({ snapshots: sampled });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
     return NextResponse.json({ error: "Preishistorie konnte nicht geladen werden.", detail }, { status: 502 });
