@@ -85,7 +85,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const retentionCutoff = new Date(Date.now() - 32 * 24 * 60 * 60 * 1000).toISOString();
+    const retentionCutoff = new Date(Date.now() - 92 * 24 * 60 * 60 * 1000).toISOString();
     const cleanupUrl = new URL(`${supabaseUrl}/rest/v1/price_snapshots`);
     cleanupUrl.searchParams.set("captured_at", `lt.${retentionCutoff}`);
     const cleanup = await fetch(cleanupUrl, {
@@ -106,7 +106,7 @@ export async function GET(request: Request) {
       success: true,
       combinations: combinations.length,
       inserted,
-      retentionDays: 32,
+      retentionDays: 92,
       capturedAt: new Date().toISOString()
     });
   } catch (error) {
