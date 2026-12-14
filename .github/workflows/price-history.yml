@@ -18,6 +18,6 @@ jobs:
             echo "TRACKER_URL repository variable and CRON_SECRET repository secret must be configured."
             exit 1
           fi
-          curl --fail-with-body --silent --show-error \
+          curl --location --fail-with-body --silent --show-error \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "$TRACKER_URL/api/cron/price-history"
+            "${TRACKER_URL%/}/api/cron/price-history"
