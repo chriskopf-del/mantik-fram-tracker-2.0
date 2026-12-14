@@ -100,6 +100,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     setFarms(read(storageKey+":farms",[]));
     setDrops(read(storageKey+":drops",[]));
     setFarmFavorites(read(storageKey+":farm-favorites",[]));
+    setMapRouteIds(read(storageKey+":farm-route",[]));
     setHydratedKey(storageKey);
   },[storageKey]);
 
@@ -126,6 +127,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farms",JSON.stringify(farms)); },[farms,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":drops",JSON.stringify(drops)); },[drops,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farm-favorites",JSON.stringify(farmFavorites)); },[farmFavorites,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) localStorage.setItem(storageKey+":farm-route",JSON.stringify(mapRouteIds)); },[mapRouteIds,storageKey,hydratedKey]);
 
   useEffect(()=>{
     if(!items.length) return;
@@ -204,6 +206,17 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const mapZones=farmAreas.filter(area=>area.type==="zone"&&area.continent===mapContinent);
   const mapZoneSpots=farmSpots.filter(spot=>spot.zone===mapZone||(spot.zones||[]).includes(mapZone));
   const mapRouteSpots=mapRouteIds.map(id=>farmSpots.find(spot=>spot.id===id)).filter((spot):spot is (typeof farmSpots)[number]=>Boolean(spot));
+  const mapRouteAnalysis=mapRouteSpots.map(spot=>{
+    const mobs=spot.mobs.map(mob=>{
+      const drops=mob.drops.map(drop=>({drop,item:items.find(item=>item.marketPrice>0&&matchesItemName(item,drop.item))}));
+      const valuePerKill=drops.reduce((sum,row)=>sum+(row.item?.marketPrice||0)*(row.drop.quantity||1)*row.drop.chance/100,0);
+      return {mob,drops,valuePerKill};
+    });
+    const pricedMobs=mobs.filter(row=>row.valuePerKill>0);
+    const avgValuePerKill=pricedMobs.length?pricedMobs.reduce((sum,row)=>sum+row.valuePerKill,0)/pricedMobs.length:0;
+    const bestDrops=mobs.flatMap(row=>row.drops.filter(entry=>entry.item).map(entry=>({name:entry.drop.item,price:entry.item!.marketPrice,chance:entry.drop.chance,mob:row.mob.name}))).sort((a,b)=>b.price*a.chance-a.price*b.chance).slice(0,3);
+    return {spot,mobs,pricedMobCount:pricedMobs.length,avgValuePerKill,valuePer100Kills:avgValuePerKill*100,bestDrops};
+  });
   const mapZoneDrops=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({drop,mob,spot,item:items.find(item=>matchesItemName(item,drop.item))}))));
   const mapContinentSpots=farmSpots.filter(spot=>spot.continent===mapContinent||spot.continent.includes(mapContinent));
   const mapContinentMarkers=mapContinentSpots.flatMap(spot=>(spot.zones?.length?spot.zones:[spot.zone]).filter(zone=>farmAreas.some(area=>area.name===zone&&area.continent===mapContinent)).map(zone=>({spot,zone})));
@@ -396,9 +409,9 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <div className="farmmap-marker-list">{mapContinentMarkers.map((marker,index)=><button key={marker.spot.id+"-"+marker.zone} className={"farmmap-marker "+(mapZone===marker.zone?"active":"")} onClick={()=>setMapZone(marker.zone)}><span className="farmmap-marker-pin">{index+1}</span><span><b>{marker.zone}</b><small>{marker.spot.kind==="gather"?"Sammeln":marker.spot.kind==="skin"?"Kürschnern":"Mob-Farm"} · {marker.spot.mobs.map(mob=>mob.name).join(", ")}</small></span></button>)}</div>
       </section>
       <section className="farmmap-tools-panel">
-        <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmroute zusammenstellen</strong><small>Klicke auf einen Kartenmarker, um den Farmspot zur Route hinzuzufügen oder zu entfernen. Die Linie verbindet die Gebietsmitten in deiner gewählten Reihenfolge; exakte Spawn-Koordinaten liegen nicht vor.</small></div><span>{mapRouteSpots.length} Stopps</span></div>
+        <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Dein persönlicher Farmplan</strong><small>Spots über die Karte oder die Auswahl hinzufügen. Deine Route wird für diesen Realm und diese Fraktion gespeichert.</small></div><span>{mapRouteSpots.length} Stopps</span></div>
         <div className="farmmap-route-actions"><select aria-label="Farmspot zur Route hinzufügen" value="" onChange={e=>{if(e.target.value&&!mapRouteIds.includes(e.target.value))setMapRouteIds(old=>[...old,e.target.value]);}}><option value="">Farmspot hinzufügen…</option>{farmSpots.filter(spot=>!mapRouteIds.includes(spot.id)).map(spot=><option key={spot.id} value={spot.id}>{spot.zone} · {spot.mobs.map(m=>m.name).join(", ")}</option>)}</select><button onClick={()=>setMapRouteIds([])} disabled={!mapRouteIds.length}>Route leeren</button></div>
-        {mapRouteSpots.length?<ol className="farmmap-route-list">{mapRouteSpots.map((spot,index)=><li key={spot.id}><span className="farmmap-route-number">{index+1}</span><span><b>{spot.zone}</b><small>{spot.mobs.map(m=>m.name).join(" · ")}</small></span><div><button disabled={index===0} onClick={()=>setMapRouteIds(old=>{const next=[...old];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button><button disabled={index===mapRouteSpots.length-1} onClick={()=>setMapRouteIds(old=>{const next=[...old];[next[index],next[index+1]]=[next[index+1],next[index]];return next;})}>↓</button><button onClick={()=>setMapRouteIds(old=>old.filter(id=>id!==spot.id))}>×</button></div></li>)}</ol>:<p className="farmmap-empty-note">Noch keine Stopps. Wähle oben einen Farmspot aus. Sobald du Stopps hinzufügst, erscheint die Route direkt in der Karte darüber.</p>}
+        {mapRouteAnalysis.length?<><div className="farmmap-route-summary"><div><small>GEPLANTE STOPPS</small><strong>{mapRouteAnalysis.length}</strong></div><div><small>DROPS MIT LIVE-PREIS</small><strong>{new Set(mapRouteAnalysis.flatMap(row=>row.bestDrops.map(drop=>drop.name))).size}</strong></div><div><small>REALM / FRAKTION</small><strong>{realm.toUpperCase()} · {faction}</strong></div></div><ol className="farmmap-route-list">{mapRouteAnalysis.map((row,index)=><li className="farmmap-route-stop" key={row.spot.id}><span className="farmmap-route-number">{index+1}</span><span className="farmmap-route-stop-main"><b>{row.spot.zone}</b><small>{row.spot.kind==="mob"?"Mob-Farm":row.spot.kind==="gather"?"Sammeln":"Kürschnern"} · Lv. {row.spot.minLevel}–{row.spot.maxLevel} · {row.spot.mobs.map(m=>m.name).join(" · ")}</small><small>{row.pricedMobCount}/{row.spot.mobs.length} Mob-Gruppen mit bewerteten Drops · theoretischer Wert: {row.valuePer100Kills>0?fmt(row.valuePer100Kills):"keine Live-Preise"} je 100 Kills</small>{row.bestDrops.length>0&&<small className="farmmap-route-drops">Wertvolle Drops: {row.bestDrops.map(drop=>`${drop.name} (${fmt(drop.price)} · ${drop.chance}%)`).join(" · ")}</small>}</span><div><button aria-label="Stopp nach oben verschieben" disabled={index===0} onClick={()=>setMapRouteIds(old=>{const next=[...old];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}>↑</button><button aria-label="Stopp nach unten verschieben" disabled={index===mapRouteAnalysis.length-1} onClick={()=>setMapRouteIds(old=>{const next=[...old];[next[index],next[index+1]]=[next[index+1],next[index]];return next;})}>↓</button><button aria-label="Stopp entfernen" onClick={()=>setMapRouteIds(old=>old.filter(id=>id!==row.spot.id))}>×</button></div></li>)}</ol><p className="farmmap-empty-note">Die Werte je 100 Kills sind theoretische Brutto-Schätzungen aus hinterlegter Dropchance × durchschnittlicher Dropmenge × aktuellem Marktpreis. Sie sind keine Gold-pro-Stunde-Prognose und berücksichtigen weder Respawns noch Konkurrenz, Laufwege, Gebühren oder tatsächliche Verkaufbarkeit.</p></>:<p className="farmmap-empty-note">Noch keine Stopps. Wähle einen Marker oder füge einen Farmspot über die Auswahl hinzu. Deine Route und Reihenfolge werden gespeichert.</p>}
       </section>
       <section className="farmmap-tools-panel">
         <div className="farmmap-tools-title"><div><strong><Pickaxe size={14}/> Ressourcen in {mapZone}</strong><small>Hinterlegte Drops mit aktuellem Marktpreis für {realm.toUpperCase()} · {faction}</small></div><span>{mapZoneDrops.length} Drop-Einträge</span></div>
