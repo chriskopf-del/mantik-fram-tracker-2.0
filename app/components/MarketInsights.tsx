@@ -201,7 +201,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       const chance=measured?measured.rate*100:drop.chance;
       return { ...drop, chance, estimatedChance:drop.chance, measured:!!measured, measuredWindows:measured?.kills||0, measuredDrops:measured?.drops||0, reporters:measured?.reporters||0, tier:measured?.tier||"", price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"", icon:live?.icon||"" };
     }).filter(drop=>drop.price>0);
-    const expectedPerWindow=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
+    const expectedPerWindow=pricedDrops.reduce((sum,drop)=>sum+(drop.price*0.95*(drop.quantity||1)*drop.chance/100),0);
     const measuredCount=pricedDrops.filter(drop=>drop.measured).length;
     const evidence=measuredCount===pricedDrops.length&&measuredCount>0?"Everloot-Messdaten":measuredCount>0?"Everloot + Umbral":"Umbral-Schätzung";
     return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, minLevel:spot.minLevel, maxLevel:spot.maxLevel, kind:spot.kind, profession:spot.profession, expectedPerKill:expectedPerWindow, expectedPerWindow, goldPerHour:expectedPerWindow*farmKills, pricedDrops, totalDrops:mob.drops.length, measuredCount, evidence };
@@ -345,7 +345,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
           <h3>{assistantTime===30?"30 Minuten":assistantTime===60?"1 Stunde":assistantTime===120?"2 Stunden":assistantTime===600?"10 Stunden":assistantTime+" Minuten"}</h3>
           {assistantFarm[0]?<>
             <strong className="assistant-duration-value">{fmt(assistantFarm[0].goldPerHour*assistantTime/60)}</strong>
-            <span className="tool-note">Theoretischer Brutto-Warenwert für {assistantTime} Minuten</span>
+            <span className="tool-note">Geschätzter Warenwert nach 5 % Auktionshausgebühr für {assistantTime} Minuten</span>
             <b>{assistantFarm[0].mob} · {assistantFarm[0].zone}</b>
             <small className="assistant-icons">{assistantFarm[0].pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item} · {fmt(drop.price)}</span>)}</small>
           </>:<p className="tool-note">Keine bewertbaren Farm-Drops für dein Level.</p>}
@@ -365,13 +365,13 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
           </div>
           <div className="assistant-farm-candidate-value"><strong>{fmt(farm.goldPerHour)}</strong><small>G / Std.</small></div>
         </article>):<p className="tool-note">Für dieses Level wurden keine Farm-Kandidaten mit aktuellen Marktpreisen gefunden.</p>}
-        <p className="tool-note">Wichtig: Die Killrate ({assistantKills}/Std.) wird für jeden Mob gleich angenommen. Die Liste vergleicht nur die in unserer Datenbank hinterlegten Kandidaten. Dropchancen können Umbral-Schätzungen sein; Laufwege, Respawns, Konkurrenz, Gebühren und tatsächliche Verkaufserlöse sind nicht berücksichtigt.</p>
+        <p className="tool-note">Wichtig: Die Killrate ({assistantKills}/Std.) wird für jeden Mob gleich angenommen. Die Liste vergleicht nur die in unserer Datenbank hinterlegten Kandidaten. Der rechnerische Dropwert zieht pauschal 5 % Auktionshausgebühr ab. Dropchancen sind Umbral-Schätzungen; Laufwege, Respawns, Konkurrenz, Verkaufswahrscheinlichkeit und tatsächliche Verkaufserlöse sind nicht berücksichtigt.</p>
       </section>
       <div className="assistant-evidence-grid">
         <article className="assistant-evidence-card">
           <small>THEORETISCHER KANDIDAT</small>
           <strong>{assistantFarm[0]?assistantFarm[0].mob+" · "+assistantFarm[0].zone:"Keine passende Farm"}</strong>
-          <span>{assistantFarm[0]?fmt(assistantFarm[0].goldPerHour)+" erwarteter Brutto-Warenwert / Std.":"Für dieses Level fehlen bewertbare Drops."}</span>
+          <span>{assistantFarm[0]?fmt(assistantFarm[0].goldPerHour)+" geschätzter Wert nach 5 % Gebühr / Std.":"Für dieses Level fehlen bewertbare Drops."}</span>
           <p>Höchster Rechenwert innerhalb unserer derzeit hinterlegten Farmspot-Datenbank – keine Aussage über den besten Farm in ganz Azeroth.</p>
         </article>
         <article className="assistant-evidence-card">
@@ -387,7 +387,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
           <p>Für eine realistische Rangliste fehlen echte Testläufe mit Dauer, Kills, Beute, Laufwegen, Respawns und Konkurrenz. Deine Killrate ist eine Szenario-Eingabe, kein Messwert.</p>
         </article>
       </div>
-      <p className="tool-note">Die vier Zeitfenster sind Szenario-Rechnungen mit deiner angenommenen Killrate ({assistantKills}/Stunde). Sie zeigen denselben Kandidaten über unterschiedliche Zeiträume, nicht vier unabhängig ermittelte Empfehlungen. Preise stammen aus den geladenen Auktionshausdaten; Dropchancen sind je nach Item Everloot-Messdaten oder Umbral-Schätzungen. Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren und nicht verkaufte Ware sind nicht eingerechnet.</p>
+      <p className="tool-note">Die vier Zeitfenster sind Szenario-Rechnungen mit deiner angenommenen Killrate ({assistantKills}/Stunde). Sie zeigen denselben Kandidaten über unterschiedliche Zeiträume, nicht vier unabhängig ermittelte Empfehlungen. Preise stammen aus den geladenen Auktionshausdaten; Dropchancen sind je nach Item Everloot-Messdaten oder Umbral-Schätzungen. Eine pauschale Auktionshausgebühr von 5 % wird abgezogen. Laufwege, Respawns, Konkurrenz, Verkaufsdauer und nicht verkaufte Ware sind nicht eingerechnet.</p>
       <div className="movers-grid">
         <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row assistant-item-row" key={row.recipe.recipeId}><span className="assistant-row-main"><span className="assistant-item-title">{row.output.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.output.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>#{index+1} {row.output.name}</span></span><small>Material {fmt(row.cost)} · Gebühr {fmt(row.auctionFee)} · Nettomarge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Nettomarge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien und die eingestellte Auktionshausgebühr ({auctionFeePercent} %). Keine Verkaufsgarantie eingerechnet.</p></div>
         <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.map(row=><div className="mover-row assistant-item-row" key={row.item.id}><span className="assistant-row-main"><span className="assistant-item-title">{row.item.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.item.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>{row.item.name}</span></span><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.discount.toLocaleString("de-DE",{maximumFractionDigits:1})}% unter 3T-Median · Score {row.score}</small></span><strong>{fmt(row.item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Es werden nur liquide Items mit mindestens 4 Preispunkten, mindestens 5 % Abstand zum 3-Tage-Median und begrenzter Preisspanne angezeigt. Der Score berücksichtigt Rabatt, Verkäufe, Angebote und Schwankung. Ein niedrigerer Preis ist kein Nachweis für eine Erholung.</p></div>
