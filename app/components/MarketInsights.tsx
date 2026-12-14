@@ -323,10 +323,10 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <span>{opportunityEligibleItems.length===0
           ?"Aktuell gibt es in diesem Realm und dieser Fraktion keine Items, die bereits die Mindestanforderungen an Marktwert, Angebote und Verkäufe erfüllen."
           :opportunityHistoryReady===0
-            ?`Für ${opportunityEligibleItems.length} grundsätzlich passende, liquide Items werden bereits Daten geprüft. Bei ${opportunityItemsWithHistory} davon liegt mindestens ein historischer Preispunkt vor. Der längste bisherige Beobachtungszeitraum beträgt ${(opportunityBestSpan/3600000).toLocaleString("de-DE",{maximumFractionDigits:1})} von benötigten 72 Stunden.`
+            ?`Für ${opportunityEligibleItems.length} grundsätzlich passende, liquide Items werden bereits Daten gesammelt. ${opportunityItemsWithHistory} davon haben mindestens einen historischen Preispunkt; ${opportunityHistoryReady} erfüllen bereits die vollständige Mindesthistorie (mindestens 4 Punkte über 72 Stunden). Der längste Beobachtungszeitraum eines einzelnen Items beträgt bisher ${(opportunityBestSpan/3600000).toLocaleString("de-DE",{maximumFractionDigits:1})} von 72 Stunden.`
             :`${opportunityHistoryReady} liquide Items verfügen bereits über mindestens 4 Preispunkte über 3 Tage. Keines davon erfüllt momentan zusätzlich beide Preis- und Margenschwellen.`}</span>
         {opportunityEligibleItems.length>0&&opportunityHistoryReady===0&&<div className="opportunity-progress"><span style={{width:opportunityProgress+"%"}}/></div>}
-        {opportunityEligibleItems.length>0&&opportunityHistoryReady===0&&<small>{opportunityProgress}% des benötigten Beobachtungszeitraums erreicht · Datensammlung läuft automatisch weiter.</small>}
+        {opportunityEligibleItems.length>0&&opportunityHistoryReady===0&&<small>{opportunityProgress}% des benötigten Zeitraums beim am längsten beobachteten Item erreicht · Datensammlung läuft automatisch weiter.</small>}
       </div>}
       <div className="opportunity-list">{marketOpportunities.map((row,index)=><div className="opportunity-row" key={row.item.id}>
         <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{row.item.name}</strong><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.offers} Angebote · {row.samples} Preispunkte</small></div>
