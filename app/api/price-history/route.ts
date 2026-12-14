@@ -33,19 +33,26 @@ export async function GET(request: Request) {
   });
 
   try {
-    const response = await fetch(`${supabaseUrl}/rest/v1/price_snapshots?${query.toString()}`, {
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        Accept: "application/json"
-      },
-      cache: "no-store"
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      return NextResponse.json({ error: "Preishistorie konnte nicht geladen werden.", detail: detail.slice(0, 500) }, { status: 502 });
+    const snapshots: { item_id: number; market_price: number; captured_at: string }[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const response = await fetch(`${supabaseUrl}/rest/v1/price_snapshots?${query.toString()}`, {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          Accept: "application/json",
+          "Range-Unit": "items",
+          Range: `${offset}-${offset + 999}`
+        },
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        return NextResponse.json({ error: "Preishistorie konnte nicht geladen werden.", detail: detail.slice(0, 500) }, { status: 502 });
+      }
+      const page = await response.json() as typeof snapshots;
+      snapshots.push(...page);
+      if (page.length < 1000) break;
     }
-    const snapshots = await response.json();
     return NextResponse.json({ snapshots });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
