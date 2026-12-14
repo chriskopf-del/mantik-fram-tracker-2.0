@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
+import FarmRouteMap from "./FarmRouteMap";
 import recipeData from "../data/recipes.json";
 
 type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:string; materials:{id:number;name:string;quantity:number}[]; source:string };
@@ -389,8 +390,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
 
     {tab==="farmmap"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Eine kompaktere Kartenansicht mit Kontinentwechsel, Zoom, Ortsnamen und Flugpunkten. Unsere eigenen Farmspots und Live-Marktpreise bleiben direkt darunter.</p></div><a href={mapRouteUrl} target="_blank" rel="noreferrer">{mapRouteSpots.length?"Farmroute separat öffnen ↗":"Karte separat öffnen ↗"}</a></div>
-      <div className="farmmap-live-frame"><iframe src={mapRouteUrl} title="WoW Forever Karte mit deiner Farmroute" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen" /><div className="farmmap-frame-fallback"><a href={mapRouteUrl} target="_blank" rel="noreferrer">{mapRouteSpots.length?"Farmroute groß öffnen ↗":"Karte groß öffnen ↗"}</a></div></div>
+      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Eigene interaktive Karte mit Farmspot-Markern und deiner Route direkt im Tracker – ohne externes Kartenfenster.</p></div><span className="farmmap-native-tag">LIVE FARMKARTE</span></div>
+      <FarmRouteMap spots={farmSpots} routeIds={mapRouteIds} onToggleRoute={id=>setMapRouteIds(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id])} selectedZone={mapZone} onSelectZone={setMapZone} />
       <div className="farmdb-intro farmmap-native-heading"><div><h3><MapPin size={17}/> Deine Farmspots & Live-Marktpreise</h3><p>Gebiet auswählen, hinterlegte Farmspots und Drops mit den aktuellen Preisen deines Realms vergleichen.</p></div></div>
       <section className="farmmap-tools-panel">
         <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmspot-Marker</strong><small>Gebietsmarker aus deinen hinterlegten Farmdaten – keine exakten Spawnpunkte.</small></div><span>{mapContinentSpots.length} Spots auf diesem Kontinent</span></div>
