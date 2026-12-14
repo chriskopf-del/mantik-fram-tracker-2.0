@@ -53,6 +53,10 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
   const [assistantMinutes,setAssistantMinutes]=useState("30");
   const [assistantBudget,setAssistantBudget]=useState("1000");
+  const [assistantLevel,setAssistantLevel]=useState("60");
+  const [assistantProfession,setAssistantProfession]=useState("none");
+  const [assistantGoal,setAssistantGoal]=useState("balanced");
+  const [assistantProfileReady,setAssistantProfileReady]=useState(false);
   const [hydratedKey,setHydratedKey]=useState<string|null>(null);
   const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
   const [favorites,setFavorites]=useState<number[]>([]);
@@ -200,7 +204,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       return { ...drop, price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"", icon:live?.icon||"" };
     }).filter(drop=>drop.price>0);
     const expectedPerKill=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
-    return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
+    return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, minLevel:spot.minLevel, maxLevel:spot.maxLevel, kind:spot.kind, profession:spot.profession, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
   const mobFarmSpots = farmSpots.filter(spot=>spot.kind==="mob");
   const mapZones=farmAreas.filter(area=>area.type==="zone"&&area.continent===mapContinent);
@@ -261,7 +265,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     if(profit<=0||cost>assistantGold)return null;
     return {recipe,output,cost,profit,margin:profit/output.marketPrice*100,auctionFee};
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
-  const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0).slice(0,5);
+  const playerLevel=Math.max(1,Math.min(60,Number(assistantLevel)||60));\n  const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)).slice(0,5);\n  const farmPlanValue=assistantFarm[0]?assistantFarm[0].goldPerHour*assistantTime/60:0;\n  const craftPlan=assistantCrafts[0]||null;\n  const coachChoices=[...(assistantFarm[0]?[{kind:"farm",label:"Farmrunde",value:farmPlanValue,detail:assistantFarm[0].mob+" · "+assistantFarm[0].zone}]:[]),...(craftPlan?[{kind:"craft",label:"Herstellen",value:craftPlan.profit,detail:craftPlan.output.name+" · 1 Herstellung"}]:[])].sort((a,b)=>b.value-a.value);\n  const coachBest=coachChoices[0]||null;
   const assistantMarket=items.flatMap(item=>{
     if(!isLiquidMarketCandidate(item)||item.change24h>-2||item.change24h<-25)return [];
     const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=Date.now()-3*24*60*60*1000&&point.price>0);
@@ -325,7 +329,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row assistant-item-row" key={row.recipe.recipeId}><span className="assistant-row-main"><span className="assistant-item-title">{row.output.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.output.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>#{index+1} {row.output.name}</span></span><small>Material {fmt(row.cost)} · Gebühr {fmt(row.auctionFee)} · Nettomarge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Nettomarge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien und die eingestellte Auktionshausgebühr ({auctionFeePercent} %). Keine Verkaufsgarantie eingerechnet.</p></div>
       </div>
       <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.map(row=><div className="mover-row assistant-item-row" key={row.item.id}><span className="assistant-row-main"><span className="assistant-item-title">{row.item.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.item.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>{row.item.name}</span></span><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.discount.toLocaleString("de-DE",{maximumFractionDigits:1})}% unter 3T-Median · Score {row.score}</small></span><strong>{fmt(row.item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Es werden nur liquide Items mit mindestens 4 Preispunkten, mindestens 5 % Abstand zum 3-Tage-Median und begrenzter Preisspanne angezeigt. Der Score berücksichtigt Rabatt, Verkäufe, Angebote und Schwankung. Ein niedrigerer Preis ist kein Nachweis für eine Erholung.</p></div>
-      <p className="tool-note">Datenbasis: aktuell geladene Umbral-Marktdaten, hinterlegte Rezeptmaterialien und Farmspot-Schätzungen. Der Assistent berechnet keine garantierten Gewinne. Bei unvollständigen Marktpreisen werden Rezepte nicht empfohlen. Farmwerte sind theoretische Brutto-Erwartungswerte und keine gemessenen Gold-pro-Stunde-Ergebnisse.</p>
+      <p className="tool-note">Datenbasis: aktuell geladene Umbral-Marktdaten, hinterlegte Rezeptmaterialien und Farmspot-Schätzungen. Das Level grenzt Farmspots auf passende Levelbereiche ein; die Berufsauswahl wird gespeichert und dient als Profilkontext, da die Rezeptdaten nicht für alle Rezepte verlässliche Berufszuordnungen enthalten. Der Assistent berechnet keine garantierten Gewinne. Bei unvollständigen Marktpreisen werden Rezepte nicht empfohlen. Farmwerte sind theoretische Brutto-Erwartungswerte und keine gemessenen Gold-pro-Stunde-Ergebnisse.</p>
     </div>}
 
     {tab==="history"&&<div className="tool-content">
