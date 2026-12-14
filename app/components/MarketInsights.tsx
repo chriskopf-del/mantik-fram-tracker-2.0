@@ -267,8 +267,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
   const playerLevel=Math.max(1,Math.min(60,Number(assistantLevel)||60));
   const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)).slice(0,5);
-  const assistantEverlootFarm=assistantFarm.filter(row=>row.measuredCount>0).sort((a,b)=>b.measuredCount-a.measuredCount||b.goldPerHour-a.goldPerHour);
-  const assistantMeasuredDropCount=assistantFarm.reduce((sum,row)=>sum+row.measuredCount,0);
+  const assistantEverlootFarm=farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)&&row.measuredCount>0).sort((a,b)=>b.measuredCount-a.measuredCount||b.goldPerHour-a.goldPerHour).slice(0,5);
+  const assistantMeasuredDropCount=assistantEverlootFarm.reduce((sum,row)=>sum+row.measuredCount,0);
   const farmPlanValue=assistantFarm[0]?assistantFarm[0].goldPerHour*assistantTime/60:0;
   const craftPlan=assistantCrafts[0]||null;
   const coachChoices=[...(assistantFarm[0]?[{kind:"farm",label:"Farmrunde",value:farmPlanValue,detail:assistantFarm[0].mob+" · "+assistantFarm[0].zone}]:[]),...(craftPlan?[{kind:"craft",label:"Herstellen",value:craftPlan.profit,detail:craftPlan.output.name+" · 1 Herstellung"}]:[])].sort((a,b)=>b.value-a.value);
