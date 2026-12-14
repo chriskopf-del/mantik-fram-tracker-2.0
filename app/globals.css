@@ -466,3 +466,27 @@ footer span:first-child,footer a { color:#9fc4ff; }
 /* The selected duration is the single live assistant result */
 .assistant-duration-results { grid-template-columns:minmax(0,1fr); }
 .assistant-duration-card-selected { width:100%; max-width:560px; }
+
+
+/* Gold Assistant: ranked farm candidate comparison */
+.assistant-farm-comparison { margin:18px 0; padding:15px; border:1px solid var(--line); border-radius:10px; background:#0b1521; }
+.assistant-farm-comparison-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.assistant-farm-comparison-heading h3 { margin:0 0 5px; color:var(--text); font-size:14px; }
+.assistant-farm-comparison-heading p { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+.assistant-farm-comparison-heading > small { color:var(--muted); font-size:10px; white-space:nowrap; }
+.assistant-farm-candidate { display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:start; gap:11px; padding:12px 0; border-top:1px solid var(--line); }
+.assistant-farm-candidate-rank { display:grid; place-items:center; width:27px; height:27px; border:1px solid var(--line); border-radius:7px; color:#9fcaff; font:11px 'DM Mono',monospace; }
+.assistant-farm-candidate-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.assistant-farm-candidate-main > strong { color:var(--text); font-size:12px; }
+.assistant-farm-candidate-main > span { color:var(--muted); font-size:10px; }
+.assistant-farm-candidate-drops { display:flex; flex-wrap:wrap; gap:5px 12px; margin-top:4px; }
+.assistant-farm-candidate-drops span { color:#b9c9dc; font-size:10px; line-height:1.5; }
+.assistant-farm-candidate-value { display:flex; flex-direction:column; align-items:flex-end; gap:2px; white-space:nowrap; }
+.assistant-farm-candidate-value strong { color:#91c8ff; font-size:15px; }
+.assistant-farm-candidate-value small { color:var(--muted); font-size:9px; }
+@media(max-width:650px) {
+  .assistant-farm-comparison { padding:11px; }
+  .assistant-farm-comparison-heading { flex-direction:column; }
+  .assistant-farm-candidate { grid-template-columns:27px minmax(0,1fr); }
+  .assistant-farm-candidate-value { grid-column:2; align-items:flex-start; }
+}
