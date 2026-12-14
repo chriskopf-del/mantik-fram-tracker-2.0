@@ -388,7 +388,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
 
     {tab==="farmmap"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Eine kompaktere Kartenansicht mit Kontinentwechsel, Zoom, Ortsnamen und Flugpunkten. Unsere eigenen Farmspots und Live-Marktpreise bleiben direkt darunter.</p></div><a href="https://azerothtools.com/forever/maps/azeroth" target="_blank" rel="noreferrer">Karte separat öffnen ↗</a></div>
+      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Eine kompaktere Kartenansicht mit Kontinentwechsel, Zoom, Ortsnamen und Flugpunkten. Unsere eigenen Farmspots und Live-Marktpreise bleiben direkt darunter.</p></div><a href={mapRouteUrl} target="_blank" rel="noreferrer">{mapRouteSpots.length?"Farmroute separat öffnen ↗":"Karte separat öffnen ↗"}</a></div>
       <div className="farmmap-live-frame"><iframe src={mapRouteUrl} title="WoW Forever Karte mit deiner Farmroute" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen" /><div className="farmmap-frame-fallback"><a href={mapRouteUrl} target="_blank" rel="noreferrer">{mapRouteSpots.length?"Farmroute groß öffnen ↗":"Karte groß öffnen ↗"}</a></div></div>
       <div className="farmdb-intro farmmap-native-heading"><div><h3><MapPin size={17}/> Deine Farmspots & Live-Marktpreise</h3><p>Gebiet auswählen, hinterlegte Farmspots und Drops mit den aktuellen Preisen deines Realms vergleichen.</p></div></div>
       <section className="farmmap-tools-panel">
