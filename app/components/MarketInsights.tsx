@@ -28,7 +28,7 @@ const normalizeItemName = (value:string) => value
   .replace(/^(rezept|recipe)\s*:\s*/i,"")
   .replace(/[^a-z0-9]+/g,"");
 const hasReliableTrend = (item:Item) => item.marketPrice>=1000 && item.minPrice>0 && item.quantity>0 && Number.isFinite(item.change24h) && Math.abs(item.change24h)<=500;
-const offerCount = (item:Item) => Number.isFinite(item.auctions) ? Number(item.auctions) : item.quantity;
+const offerCount = (item:Item) => Number.isFinite(item.auctions) ? Number(item.auctions) : 0;
 const isLiquidMarketCandidate = (item:Item) => hasReliableTrend(item) && item.marketPrice>=10000 && offerCount(item)>=3 && item.soldPerDay>=1 && Math.abs(item.change24h)<=100;
 const matchesItemName = (item:Item, name:string) => {
   const target=normalizeItemName(name);
