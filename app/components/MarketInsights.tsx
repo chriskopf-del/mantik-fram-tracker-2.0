@@ -52,7 +52,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
   const [assistantMinutes,setAssistantMinutes]=useState("30");
-  const [everlootData,setEverlootData]=useState<{available:boolean;dataAsOf:string|null;loadedRates:number;totalRates:number;rates:{sourceNpcId:number;itemId:number;kills:number;drops:number;rate:number;reporters:number;tier:string;sourceName:string}[];attribution?:{credit?:string;licence?:string}|null}|null>(null);
+  const [everlootData,setEverlootData]=useState<{available:boolean;dataAsOf:string|null;loadedRates:number;totalRates:number;rates:{sourceNpcId:number;itemId:number;kills:number;drops:number;rate:number;rateLow?:number;rateHigh?:number;reporters:number;tier:string;sourceName:string;sourceNameTier?:string}[];attribution?:{credit?:string;licence?:string}|null}|null>(null);
   const [assistantBudget,setAssistantBudget]=useState("1000");
   const [assistantLevel,setAssistantLevel]=useState("60");
   const [assistantProfession,setAssistantProfession]=useState("none");
@@ -205,13 +205,20 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   });
 
   const farmKills = Number(farmKillsPerHour);
+  const normalizeSourceName=(value:string)=>normalizeItemName(value);
   const farmPotential = farmSpots.filter(spot=>spot.kind==="mob").flatMap(spot=>spot.mobs.map(mob=>{
     const pricedDrops=mob.drops.map(drop=>{
       const live=items.find(i=>i.marketPrice>0&&matchesItemName(i,drop.item));
-      return { ...drop, price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"", icon:live?.icon||"" };
+      const measured=live&&everlootData?.available?everlootData.rates.find(rate=>
+        rate.sourceNpcId>0&&rate.itemId===live.id&&normalizeSourceName(rate.sourceName)===normalizeSourceName(mob.name)
+      ):undefined;
+      const chance=measured?measured.rate*100:drop.chance;
+      return { ...drop, chance, estimatedChance:drop.chance, measured:!!measured, measuredWindows:measured?.kills||0, measuredDrops:measured?.drops||0, reporters:measured?.reporters||0, tier:measured?.tier||"", price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"", icon:live?.icon||"" };
     }).filter(drop=>drop.price>0);
-    const expectedPerKill=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
-    return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, minLevel:spot.minLevel, maxLevel:spot.maxLevel, kind:spot.kind, profession:spot.profession, expectedPerKill, goldPerHour:expectedPerKill*farmKills, pricedDrops, totalDrops:mob.drops.length };
+    const expectedPerWindow=pricedDrops.reduce((sum,drop)=>sum+(drop.price*(drop.quantity||1)*drop.chance/100),0);
+    const measuredCount=pricedDrops.filter(drop=>drop.measured).length;
+    const evidence=measuredCount===pricedDrops.length&&measuredCount>0?"Everloot-Messdaten":measuredCount>0?"Everloot + Umbral":"Umbral-Schätzung";
+    return { id:spot.id+"-"+mob.name, zone:spot.zone, mob:mob.name, minLevel:spot.minLevel, maxLevel:spot.maxLevel, kind:spot.kind, profession:spot.profession, expectedPerKill:expectedPerWindow, expectedPerWindow, goldPerHour:expectedPerWindow*farmKills, pricedDrops, totalDrops:mob.drops.length, measuredCount, evidence };
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
   const mobFarmSpots = farmSpots.filter(spot=>spot.kind==="mob");
   const mapZones=farmAreas.filter(area=>area.type==="zone"&&area.continent===mapContinent);
@@ -332,7 +339,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       <div className="assistant-everloot-status">
         <strong>Everloot-Dropdaten</strong>
         {everlootData?.available?<span>{everlootData.loadedRates.toLocaleString("de-DE")} beobachtete Drop-Raten geladen · Datenstand {everlootData.dataAsOf?new Date(everlootData.dataAsOf).toLocaleString("de-DE"):"unbekannt"}</span>:<span>Externe Dropdaten aktuell nicht erreichbar oder noch nicht verfügbar. Die Farmempfehlungen verwenden weiterhin die vorhandenen Mantik-Farmdaten.</span>}
-        <small>Everloot-Daten werden separat angezeigt und erst nach Abgleich von NPC- und Item-IDs in die Farmbewertung übernommen.</small>
+        <small>Everloot-Raten werden nur bei exakt passendem NPC-Namen und Item-ID genutzt. Die Stichprobe zählt Lootfenster, nicht Kills. Nicht zuordenbare Drops bleiben Umbral-Schätzungen. Quelle: <a href="https://everloot.app" target="_blank" rel="noreferrer">Everloot</a>.</small>
       </div>
       <div className="assistant-duration-picker">
         <strong>Wie lange möchtest du farmen?</strong>
@@ -507,12 +514,12 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       </div>
       {unmatchedFarmDrops.length>0&&<details className="farmdb-unmatched"><summary>{unmatchedFarmDrops.length} Drop-Items ohne zuordenbaren Marktpreis anzeigen</summary><p>{unmatchedFarmDrops.join(" · ")}</p><small>Die Namen stammen aus der Farmspot-Datenbank. Prüfe Realm, Fraktion und die englischen Itemnamen in den Marktdaten.</small></details>}
       {farmKills>0&&Number.isFinite(farmKills)?<div className="farm-potential-list">{farmPotential.slice(0,20).map((row,index)=><article className="farm-potential-row" key={row.id}>
-        <span className="rank-number">#{index+1}</span><div className="farm-potential-main"><strong><a className="farm-potential-mob-link" href={"https://www.wowhead.com/classic/search?q="+encodeURIComponent(row.mob)} target="_blank" rel="noreferrer" title={"Mob bei Wowhead suchen: "+row.mob}>{row.mob}</a></strong><small>{row.zone} · {row.pricedDrops.length} von {row.totalDrops} Drops mit Marktpreis</small></div>
+        <span className="rank-number">#{index+1}</span><div className="farm-potential-main"><strong><a className="farm-potential-mob-link" href={"https://www.wowhead.com/classic/search?q="+encodeURIComponent(row.mob)} target="_blank" rel="noreferrer" title={"Mob bei Wowhead suchen: "+row.mob}>{row.mob}</a></strong><small>{row.zone} · {row.pricedDrops.length} von {row.totalDrops} Drops bepreist · {row.evidence}</small></div>
         <div className="farm-potential-value"><strong>{fmt(row.goldPerHour)}</strong><small>erwartet / Std.</small></div>
-        <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}</span>)}</div>
+        <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}{drop.measured?" · Everloot "+drop.tier+" ("+drop.measuredDrops+"/"+drop.measuredWindows+" Lootfenster, "+drop.reporters+" Reporter)": " · Umbral-Schätzung"}</span>)}</div>
       </article>)}</div>:<div className="tool-empty"><Pickaxe size={24}/><strong>Killrate eingeben</strong><span>Trage ein, wie viele Exemplare eines einzelnen Mobs du pro Stunde ungefähr tötest.</span></div>}
       {!farmPotential.length&&<p className="tool-note">Für die hinterlegten Drops wurden in den aktuell geladenen Marktdaten keine passenden Itempreise gefunden. Prüfe, ob die Items im gewählten Realm und der Fraktion gelistet sind.</p>}
-      <p className="tool-note">Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Für Bergbau sind noch keine konkreten Farmspots hinterlegt. Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine Killrate. Dropchancen sind Umbral-Schätzungen; nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
+      <p className="tool-note">Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Für Bergbau sind noch keine konkreten Farmspots hinterlegt. Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine eingetragene Rate. Everloot-Raten sind Anteile geöffneter Lootfenster (nicht tatsächliche Kill-Zähler) und werden nur bei exaktem NPC-Namen plus Item-ID-Abgleich eingesetzt; die Hochrechnung auf deine Killrate bleibt deshalb eine Näherung. Nicht zugeordnete Werte stammen aus Umbral-Schätzungen. Nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
     </div>}
 
     {tab==="farms"&&<div className="tool-content">
