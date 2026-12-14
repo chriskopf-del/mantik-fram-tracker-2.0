@@ -106,5 +106,25 @@ export const farmSpots: FarmSpot[] = [
     {name:"Boiling Elemental",minLevel:27,maxLevel:28,drops:[{item:"Bubbling Water",chance:88.8,quantity:2},{item:"Elemental Water",chance:9.9}]}
   ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Elementar-Farm für Luft, Erde und Wasser." }
 
+  ,
+  { id:"azshara-legashi-spiders", zone:"Azshara", continent:"Kalimdor", minLevel:47, maxLevel:53, kind:"mob", mobs:[
+    {name:"Legashi Rogue",minLevel:51,maxLevel:53,drops:[{item:"Felcloth",chance:5,quantity:2},{item:"Formula: Enchant Gloves - Greater Agility",chance:0.9}]},
+    {name:"Legashi Satyr",minLevel:51,maxLevel:52,drops:[{item:"Felcloth",chance:3.8},{item:"Runecloth",chance:24.7,quantity:1.5}]},
+    {name:"Legashi Hellcaller",minLevel:52,maxLevel:53,drops:[{item:"Felcloth",chance:3.8},{item:"Runecloth",chance:24.4,quantity:1.5}]},
+    {name:"Timberweb Recluse",minLevel:47,maxLevel:48,drops:[{item:"Ironweb Spider Silk",chance:7.3,quantity:5},{item:"Thick Spider's Silk",chance:23.3}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Felcloth, Spinnenseide und seltene Verzauberungsformeln. Die Quelle weist für diese Zone zusätzlich mehrere Kräuterknoten aus." },
+  { id:"feralas-sea-elementals-longtooth", zone:"Feralas", continent:"Kalimdor", minLevel:40, maxLevel:49, kind:"mob", mobs:[
+    {name:"Sea Elemental",minLevel:48,maxLevel:49,drops:[{item:"Enchanted Water",chance:57.4,quantity:3},{item:"Elemental Water",chance:10.2}]},
+    {name:"Sea Spray",minLevel:47,maxLevel:48,drops:[{item:"Enchanted Water",chance:57.9,quantity:3},{item:"Elemental Water",chance:8.1}]},
+    {name:"Longtooth Runner",minLevel:40,maxLevel:41,drops:[{item:"Red Wolf Meat",chance:53.9},{item:"Tender Wolf Meat",chance:39.6}]},
+    {name:"Rabid Longtooth",minLevel:47,maxLevel:48,drops:[{item:"Red Wolf Meat",chance:51.2},{item:"Tender Wolf Meat",chance:48.1}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Wasser-Elementare für Enchanted Water und Elemental Water; Longtooths liefern Kochzutaten." },
+  { id:"winterspring-winterfall-timbermaw", zone:"Winterspring", continent:"Kalimdor", minLevel:52, maxLevel:60, kind:"mob", mobs:[
+    {name:"Timbermaw Mystic",minLevel:52,maxLevel:54,drops:[{item:"Libram of Voracity",chance:0.5},{item:"Runecloth",chance:26.1,quantity:1.5}]},
+    {name:"Winterfall Ursa",minLevel:57,maxLevel:58,drops:[{item:"Runecloth",chance:34.1,quantity:2},{item:"Pattern: Frostsaber Tunic",chance:2}]},
+    {name:"Winterfall Shaman",minLevel:56,maxLevel:57,drops:[{item:"Runecloth",chance:34.1,quantity:2},{item:"Winterfall Firewater",chance:4.6}]},
+    {name:"Winterfall Den Watcher",minLevel:55,maxLevel:56,drops:[{item:"Winterfall Firewater",chance:4.6},{item:"Pattern: Frostsaber Leggings",chance:3.8}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Winterfall-Mobs für Runecloth, Winterfall Firewater und seltene Rezepte. Die Dropchancen sind Umbral-Schätzungen." }
+
 
 ];
