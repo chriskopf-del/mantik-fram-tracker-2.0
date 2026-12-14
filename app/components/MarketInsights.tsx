@@ -137,6 +137,16 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
+  const opportunityNow=Date.now();
+  const opportunityEligibleItems=items.filter(item=>item.marketPrice>=10000&&item.minPrice>0&&item.quantity>=3&&item.soldPerDay>=1);
+  const opportunityHistoryStats=opportunityEligibleItems.map(item=>{
+    const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=opportunityNow-7*24*60*60*1000&&point.price>0).sort((a,b)=>a.at-b.at);
+    return {samples:samples.length,span:samples.length>1?samples[samples.length-1].at-samples[0].at:0};
+  });
+  const opportunityItemsWithHistory=opportunityHistoryStats.filter(row=>row.samples>0).length;
+  const opportunityHistoryReady=opportunityHistoryStats.filter(row=>row.samples>=4&&row.span>=3*24*60*60*1000).length;
+  const opportunityBestSpan=opportunityHistoryStats.reduce((best,row)=>Math.max(best,row.span),0);
+  const opportunityProgress=Math.min(100,Math.round(opportunityBestSpan/(3*24*60*60*1000)*100));
   const marketOpportunityRows=items.flatMap(item=>{
     const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=Date.now()-7*24*60*60*1000&&point.price>0).sort((a,b)=>a.at-b.at);
     if(item.marketPrice<10000||item.minPrice<=0||item.quantity<3||item.soldPerDay<1||samples.length<4||samples[samples.length-1].at-samples[0].at<3*24*60*60*1000)return [];
@@ -284,6 +294,17 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
     {tab==="opportunities"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Zeigt nur mögliche Kauf-/Flip-Kandidaten mit mindestens 4 Preispunkten über mindestens 3 Tage, mindestens 1 Verkauf/Tag und 3 Angeboten. Der aktuelle Marktwert muss mindestens 15 % unter dem 7-Tage-Median liegen; der rechnerische Wiederverkauf muss nach Gebühr mindestens 15 % Marge bieten.</p></div></div>
+      {!marketOpportunities.length&&<div className="tool-empty opportunity-status">
+        <TrendingUp size={24}/>
+        <strong>{opportunityHistoryReady===0?"Preishistorie wird aufgebaut":"Aktuell keine passenden Marktchancen"}</strong>
+        <span>{opportunityEligibleItems.length===0
+          ?"Aktuell gibt es in diesem Realm und dieser Fraktion keine Items, die bereits die Mindestanforderungen an Marktwert, Angebote und Verkäufe erfüllen."
+          :opportunityHistoryReady===0
+            ?`Für ${opportunityEligibleItems.length} grundsätzlich passende, liquide Items werden bereits Daten geprüft. Bei ${opportunityItemsWithHistory} davon liegt mindestens ein historischer Preispunkt vor. Der längste bisherige Beobachtungszeitraum beträgt ${(opportunityBestSpan/3600000).toLocaleString("de-DE",{maximumFractionDigits:1})} von benötigten 72 Stunden.`
+            :`${opportunityHistoryReady} liquide Items verfügen bereits über mindestens 4 Preispunkte über 3 Tage. Keines davon erfüllt momentan zusätzlich beide Preis- und Margenschwellen.`}</span>
+        {opportunityEligibleItems.length>0&&opportunityHistoryReady===0&&<div className="opportunity-progress"><span style={{width:opportunityProgress+"%"}}/></div>}
+        {opportunityEligibleItems.length>0&&opportunityHistoryReady===0&&<small>{opportunityProgress}% des benötigten Beobachtungszeitraums erreicht · Datensammlung läuft automatisch weiter.</small>}
+      </div>}
       <div className="opportunity-list">{marketOpportunities.map((row,index)=><div className="opportunity-row" key={row.item.id}>
         <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{row.item.name}</strong><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.samples} Preispunkte</small></div>
         <strong className="trend-up">−{row.discount.toLocaleString("de-DE",{maximumFractionDigits:1})}% zum 7T-Median</strong><strong>{fmt(row.item.minPrice)}</strong><a href={row.item.url} target="_blank" rel="noreferrer">Markt ↗</a>
