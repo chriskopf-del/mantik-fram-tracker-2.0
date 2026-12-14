@@ -461,3 +461,8 @@ footer span:first-child,footer a { color:#9fc4ff; }
 .assistant-evidence-card > span { color:#b8d4ff; font-size:11px; line-height:1.45; }
 .assistant-evidence-card > p { margin:0; color:var(--muted); font-size:10px; line-height:1.55; }
 @media(max-width:900px) { .assistant-evidence-grid { grid-template-columns:1fr; } }
+
+
+/* The selected duration is the single live assistant result */
+.assistant-duration-results { grid-template-columns:minmax(0,1fr); }
+.assistant-duration-card-selected { width:100%; max-width:560px; }
