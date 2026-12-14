@@ -44,6 +44,8 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [expandedSpot,setExpandedSpot]=useState("");
   const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
+  const [assistantMinutes,setAssistantMinutes]=useState("30");
+  const [assistantBudget,setAssistantBudget]=useState("1000");
   const [hydratedKey,setHydratedKey]=useState<string|null>(null);
   const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
   const [favorites,setFavorites]=useState<number[]>([]);
@@ -179,6 +181,20 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const craftGross=craftOutputMarketPrice*craftCount;
   const craftNet=craftGross-craftMaterialsCost;
   const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
+  const assistantTime=Math.max(5,Math.min(240,Number(assistantMinutes)||30));
+  const assistantGold=Math.max(0,Number(assistantBudget)||0)*10000;
+  const assistantCrafts=recipes.map(recipe=>{
+    const output=items.find(item=>item.id===recipe.outputId);
+    if(!output||output.marketPrice<=0)return null;
+    const materials=recipe.materials.map(material=>({material,item:items.find(item=>item.id===material.id)||items.find(item=>matchesItemName(item,material.name))}));
+    if(!materials.length||materials.some(row=>!row.item||row.item.marketPrice<=0))return null;
+    const cost=materials.reduce((sum,row)=>sum+row.item!.marketPrice*row.material.quantity,0);
+    const profit=output.marketPrice-cost;
+    if(profit<=0||cost>assistantGold)return null;
+    return {recipe,output,cost,profit,margin:profit/output.marketPrice*100};
+  }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
+  const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0).slice(0,5);
+  const assistantMarket=[...items].filter(item=>hasReliableTrend(item)&&item.soldPerDay>0).sort((a,b)=>a.change24h-b.change24h).slice(0,5);
   const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",name:"",quantity:"1"}]);
   const addAlert=()=>{
     const item=items.find(i=>i.id===Number(alertItem));
@@ -201,7 +217,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
     setDropName("");setDropSource("");setDropPrice("");
   };
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -210,6 +226,27 @@ export default function MarketInsights({items,realm,faction}:Props) {
     </summary>
     <div className="tools-inner">
     <nav className="tools-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+
+    {tab==="assistant"&&<div className="tool-content">
+      <div className="farmdb-intro"><div><h3><Star size={17}/> Dein Gold-Assistent</h3><p>Konkrete Möglichkeiten aus den aktuell geladenen Marktpreisen, Rezeptdaten und Farmspot-Schätzungen. Die Empfehlungen wechseln mit Realm und Fraktion.</p></div></div>
+      <div className="farmdb-filters">
+        <label>Spielzeit<input type="number" min="5" max="240" step="5" value={assistantMinutes} onChange={e=>setAssistantMinutes(e.target.value)}/></label>
+        <label>Verfügbares Gold<input type="number" min="0" step="50" value={assistantBudget} onChange={e=>setAssistantBudget(e.target.value)}/></label>
+        <span>Aktiv: {realm.toUpperCase()} · {faction==="all"?"Alle Fraktionen":faction==="alliance"?"Allianz":faction==="horde"?"Horde":"Neutral"}</span>
+      </div>
+      <div className="history-summary">
+        <div><small>ZEITFENSTER</small><strong>{assistantTime} Min.</strong></div>
+        <div><small>BUDGET</small><strong>{Number(assistantBudget||0).toLocaleString("de-DE")} G</strong></div>
+        <div><small>RENTABLE REZEPTE</small><strong>{assistantCrafts.length}</strong></div>
+        <div><small>BEWERTBARE FARMS</small><strong>{assistantFarm.length}</strong></div>
+      </div>
+      <div className="movers-grid">
+        <div><h3><Pickaxe size={17}/> Was farmen?</h3>{assistantFarm.slice(0,3).map((row,index)=><div className="mover-row" key={row.id}><span>#{index+1} {row.mob} · {row.zone}</span><strong>{fmt(row.goldPerHour*assistantTime/60)}</strong></div>)}{!assistantFarm.length&&<p className="tool-note">Noch keine Farm-Drops mit zuordenbarem Marktpreis.</p>}<p className="tool-note">Geschätzter Brutto-Warenwert für {assistantTime} Minuten, basierend auf {farmKillsPerHour} Kills/Stunde. Dropchancen sind Schätzungen.</p></div>
+        <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row" key={row.recipe.recipeId}><span>#{index+1} {row.output.name}<small>Material {fmt(row.cost)} · Marge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Marge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien. Keine Gebühren oder Verkaufsgarantie eingerechnet.</p></div>
+      </div>
+      <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.slice(0,5).map(item=><div className="mover-row" key={item.id}><span>{item.name}<small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {item.change24h.toLocaleString("de-DE")}% in 24h</small></span><strong>{fmt(item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Das sind Beobachtungskandidaten mit negativem Trend und Verkäufen – kein Nachweis, dass der Preis wieder steigt. Prüfe vor einem Kauf die Preishistorie und das Angebot.</p></div>
+      <p className="tool-note">Datenbasis: aktuell geladene Umbral-Marktdaten, hinterlegte Rezeptmaterialien und Farmspot-Schätzungen. Der Assistent berechnet keine garantierten Gewinne. Bei unvollständigen Marktpreisen werden Rezepte nicht empfohlen. Farmwerte sind theoretische Brutto-Erwartungswerte und keine gemessenen Gold-pro-Stunde-Ergebnisse.</p>
+    </div>}
 
     {tab==="history"&&<div className="tool-content">
       <div className="tool-row"><div><h3>Preisverlauf</h3><p>Ab jetzt werden bei jedem Abruf lokale Preispunkte gesammelt. Ältere Daten werden nicht rückwirkend ergänzt.</p></div>
