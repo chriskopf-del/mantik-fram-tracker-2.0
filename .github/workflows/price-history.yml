@@ -11,11 +11,11 @@ jobs:
     steps:
       - name: Collect market snapshots
         env:
-          TRACKER_URL: ${{ secrets.TRACKER_URL }}
+          TRACKER_URL: ${{ vars.TRACKER_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$TRACKER_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "TRACKER_URL and CRON_SECRET repository secrets must be configured."
+            echo "TRACKER_URL repository variable and CRON_SECRET repository secret must be configured."
             exit 1
           fi
           curl --fail-with-body --silent --show-error \
