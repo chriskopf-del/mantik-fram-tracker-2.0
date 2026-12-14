@@ -65,7 +65,6 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [assistantGoal,setAssistantGoal]=useState("balanced");
   const [assistantProfileKey,setAssistantProfileKey]=useState<string|null>(null);
   const [hydratedKey,setHydratedKey]=useState<string|null>(null);
-  const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
   const [favorites,setFavorites]=useState<number[]>([]);
   const [alerts,setAlerts]=useState<AlertRule[]>([]);
   const [farms,setFarms]=useState<Farm[]>([]);
@@ -111,7 +110,6 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   },[storageKey,craftHydratedKey,craftOutputId,craftBatch,craftOutputPrice,craftMaterials]);
 
   useEffect(()=>{
-    setHistory(read(storageKey+":history",{}));
     setFavorites(read(storageKey+":favorites",[]));
     setAlerts(read(storageKey+":alerts",[]));
     setFarms(read(storageKey+":farms",[]));
@@ -121,24 +119,6 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     setHydratedKey(storageKey);
   },[storageKey]);
 
-  useEffect(()=>{
-    if(!items.length) return;
-    setHistory(old=>{
-      const next={...old};
-      let changed=false;
-      const now=Date.now();
-      for(const item of items){
-        const points=next[item.id]||[];
-        if(!points.length || now-points[points.length-1].at>=30*60*1000){
-          next[item.id]=[...points,{at:now,price:item.marketPrice}].filter(p=>now-p.at<=90*24*60*60*1000).slice(-4320);
-          changed=true;
-        }
-      }
-      return changed?next:old;
-    });
-  },[items]);
-
-  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":history",Object.fromEntries(Object.entries(history).slice(-300).map(([id,points])=>[id,points.slice(-500)]))); },[history,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":favorites",favorites); },[favorites,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":alerts",alerts); },[alerts,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farms",farms); },[farms,storageKey,hydratedKey]);
@@ -156,7 +136,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   },[items]);
 
   const selected=items.find(i=>i.id===selectedId)||items[0];
-  const points=selected ? history[selected.id]||[] : [];
+  const points=selected ? priceHistory[selected.id]||[] : [];
   const min=points.length?Math.min(...points.map(p=>p.price)):0;
   const max=points.length?Math.max(...points.map(p=>p.price)):0;
   const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
