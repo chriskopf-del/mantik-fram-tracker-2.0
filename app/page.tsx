@@ -24,6 +24,16 @@ const historicalPrice = (history: PriceHistory, itemId: number, days: number, no
   const candidates = (history[itemId] || []).filter(point => Math.abs(point.at - target) <= tolerance);
   return candidates.length ? candidates.reduce((best, point) => Math.abs(point.at-target) < Math.abs(best.at-target) ? point : best).price : null;
 };
+const historicalStatus = (history: PriceHistory, itemId: number, days: number, now: number) => {
+  const points = history[itemId] || [];
+  if (!points.length) return "Noch keine Daten";
+  const target = now - days * 24 * 60 * 60 * 1000;
+  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  if (points.some(point => Math.abs(point.at - target) <= tolerance)) return "";
+  const oldest = Math.min(...points.map(point => point.at));
+  if (oldest > target + tolerance) return "Historie wird gesammelt";
+  return "Kein passender Snapshot";
+};
 const scanTime = (stamp: number) => stamp
   ? new Date(stamp * 1000).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
   : "Noch nicht synchronisiert";
@@ -208,9 +218,9 @@ export default function Home() {
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : "—"}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : "—"}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : "—"}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 1, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 7, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 30, Date.now())}</span>}</td>
                   <td className={!hasReliableTrend(item) || !item.change24h ? "muted" : item.change24h > 0 ? "trend-up" : "trend-down"}>{hasReliableTrend(item) && item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
