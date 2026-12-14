@@ -21,6 +21,20 @@ export const farmAreas: FarmArea[] = [
 ];
 const umbral = "https://umbralmarket.com/forever/gold";
 export const farmSpots: FarmSpot[] = [
+  { id:"redridge-mixed-farm", zone:"Redridge Mountains", continent:"Eastern Kingdoms", minLevel:15, maxLevel:26, kind:"mob", mobs:[
+    {name:"Dire Condor",minLevel:18,maxLevel:19,drops:[{item:"Tough Condor Meat",chance:35.1},{item:"Small Egg",chance:66.8}]},
+    {name:"Great Goretusk",minLevel:16,maxLevel:17,drops:[{item:"Chunk of Boar Meat",chance:77.2,quantity:1.5},{item:"Goretusk Liver",chance:37.0}]},
+    {name:"Shadowhide Darkweaver",minLevel:25,maxLevel:26,drops:[{item:"Wool Cloth",chance:23.9,quantity:1.5},{item:"Aquamarine",chance:2.4}]},
+    {name:"Murloc Flesheater",minLevel:18,maxLevel:19,drops:[{item:"Sweet Nectar",chance:15.5},{item:"Slimy Murloc Scale",chance:17.2}]},
+    {name:"Blackrock Outrunner",minLevel:20,maxLevel:21,drops:[{item:"Wool Cloth",chance:19.5,quantity:1.5},{item:"Linen Cloth",chance:18.3,quantity:2}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Erweiterter Gebietsvergleich nach den veröffentlichten Umbral-Dropchancen. Solo-Farmspot-Schätzungen; tatsächliche Killrate und Laufwege sind nicht enthalten." },
+  { id:"swamp-of-sorrows-mixed-farm", zone:"Swamp of Sorrows", continent:"Eastern Kingdoms", minLevel:34, maxLevel:44, kind:"mob", mobs:[
+    {name:"Deathstrike Tarantula",minLevel:40,maxLevel:41,drops:[{item:"Thick Spider's Silk",chance:20.1},{item:"Shadow Silk",chance:9.6}]},
+    {name:"Dreaming Whelp",minLevel:35,maxLevel:36,drops:[{item:"Small Flame Sac",chance:10.3},{item:"Wicked Claw",chance:1.0}]},
+    {name:"Adolescent Whelp",minLevel:34,maxLevel:35,drops:[{item:"Small Flame Sac",chance:9.0},{item:"Wicked Claw",chance:1.0}]},
+    {name:"Monstrous Crawler",minLevel:43,maxLevel:44,drops:[{item:"Tender Crab Meat",chance:37.7}]},
+    {name:"Silt Crawler",minLevel:40,maxLevel:41,drops:[{item:"Tender Crab Meat",chance:32.9}]}
+  ], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung", note:"Erweiterter Gebietsvergleich nach veröffentlichten Umbral-Dropchancen." },
   { id:"westfall-dust-devils", zone:"Westfall", continent:"Eastern Kingdoms", minLevel:18, maxLevel:19, kind:"mob", mobs:[{name:"Dust Devil",minLevel:18,maxLevel:19,drops:[{item:"Magic Dust",chance:20},{item:"Elemental Air",chance:3.7}]}], source:umbral, sourceLabel:"Umbral Market – Gold Guide", evidence:"Umbral-Schätzung", note:"Elementar-Farm für Magic Dust und Elemental Air." },
   { id:"badlands-rock-elementals", zone:"Badlands", continent:"Eastern Kingdoms", minLevel:37, maxLevel:44, kind:"mob", mobs:[{name:"Lesser Rock Elemental",minLevel:37,maxLevel:39,drops:[{item:"Elemental Earth",chance:10},{item:"Deeprock Salt",chance:22.3}]},{name:"Rock Elemental",minLevel:39,maxLevel:40,drops:[{item:"Elemental Earth",chance:11.1},{item:"Solid Stone",chance:26.9,quantity:2}]},{name:"Greater Rock Elemental",minLevel:42,maxLevel:44,drops:[{item:"Elemental Earth",chance:5.3},{item:"Solid Stone",chance:29.7,quantity:2.5}]}], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung" },
   { id:"ungoro-tar-elementals", zone:"Un'Goro Crater", continent:"Kalimdor", minLevel:50, maxLevel:55, kind:"mob", mobs:[{name:"Tar Lurker",minLevel:52,maxLevel:54,drops:[{item:"Living Essence",chance:2},{item:"Major Healing Potion",chance:2.8}]},{name:"Tar Lord",minLevel:53,maxLevel:54,drops:[{item:"Living Essence",chance:1.7}]},{name:"Scorching Elemental",minLevel:53,maxLevel:54,drops:[{item:"Heart of Fire",chance:6.9},{item:"Elemental Fire",chance:6.8}]},{name:"Living Blaze",minLevel:54,maxLevel:55,drops:[{item:"Heart of Fire",chance:6.7},{item:"Elemental Fire",chance:6.7}]}], source:"https://umbralmarket.com/forever/gold/farming-spots", sourceLabel:"Umbral Market – Farmspots", evidence:"Umbral-Schätzung" },
