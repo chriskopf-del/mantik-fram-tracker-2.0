@@ -85,10 +85,28 @@ export async function GET(request: Request) {
       }
     }
 
+    const retentionCutoff = new Date(Date.now() - 32 * 24 * 60 * 60 * 1000).toISOString();
+    const cleanupUrl = new URL(`${supabaseUrl}/rest/v1/price_snapshots`);
+    cleanupUrl.searchParams.set("captured_at", `lt.${retentionCutoff}`);
+    const cleanup = await fetch(cleanupUrl, {
+      method: "DELETE",
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        Prefer: "return=minimal"
+      },
+      cache: "no-store"
+    });
+    if (!cleanup.ok) {
+      const detail = await cleanup.text();
+      throw new Error(`Bereinigung alter Preisdaten fehlgeschlagen (${cleanup.status}): ${detail.slice(0, 500)}`);
+    }
+
     return NextResponse.json({
       success: true,
       combinations: combinations.length,
       inserted,
+      retentionDays: 32,
       capturedAt: new Date().toISOString()
     });
   } catch (error) {
