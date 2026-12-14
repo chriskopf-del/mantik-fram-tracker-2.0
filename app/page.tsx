@@ -18,10 +18,9 @@ const gold = (copper: number) => copper > 0
   ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
   : "—";
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) <= 500;
-const historyKey = (market: Market, faction: Faction) => `mantik-tools-${market}-${faction}:table-price-history`;
 const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 12 : days === 7 ? 24 : 36) * 60 * 60 * 1000;
+  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
   const candidates = (history[itemId] || []).filter(point => Math.abs(point.at - target) <= tolerance);
   return candidates.length ? candidates.reduce((best, point) => Math.abs(point.at-target) < Math.abs(best.at-target) ? point : best).price : null;
 };
@@ -42,32 +41,43 @@ export default function Home() {
   const [reload, setReload] = useState(0);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   const [priceHistory, setPriceHistory] = useState<PriceHistory>({});
-  const [loadedMarketKey, setLoadedMarketKey] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
-    try {
-      setPriceHistory(JSON.parse(localStorage.getItem(historyKey(market, faction)) || "{}") as PriceHistory);
-    } catch {
-      setPriceHistory({});
-    }
-  }, [market, faction]);
-
-  useEffect(() => {
-    if (!data?.items?.length || loadedMarketKey !== market + "-" + faction) return;
-    const now = Date.now();
-    setPriceHistory(previous => {
-      const next: PriceHistory = { ...previous };
-      for (const item of data.items) {
-        if (item.marketPrice <= 0) continue;
-        const points = [...(next[item.id] || [])];
-        if (!points.length || now - points[points.length - 1].at >= 12 * 60 * 60 * 1000) points.push({ at: now, price: item.marketPrice });
-        next[item.id] = points.filter(point => now - point.at <= 32 * 24 * 60 * 60 * 1000).slice(-64);
+    let active = true;
+    const loadHistory = async () => {
+      if (!data?.items?.length) {
+        setPriceHistory({});
+        return;
       }
-      try { localStorage.setItem(historyKey(market, faction), JSON.stringify(next)); } catch { /* Retain current session history if storage is full. */ }
-      return next;
-    });
-  }, [data, market, faction, loadedMarketKey]);
+      setHistoryLoading(true);
+      const next: PriceHistory = {};
+      const ids = data.items.map(item => item.id);
+      try {
+        for (let start = 0; start < ids.length; start += 250) {
+          const batch = ids.slice(start, start + 250);
+          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + batch.join(","));
+          if (!response.ok) throw new Error("Preishistorie konnte nicht geladen werden.");
+          const result = await response.json() as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
+          for (const row of result.snapshots || []) {
+            const itemId = Number(row.item_id);
+            const at = new Date(row.captured_at).getTime();
+            const price = Number(row.market_price);
+            if (!Number.isFinite(itemId) || !Number.isFinite(at) || !Number.isFinite(price) || price <= 0) continue;
+            (next[itemId] ||= []).push({ at, price });
+          }
+        }
+        if (active) setPriceHistory(next);
+      } catch {
+        if (active) setPriceHistory({});
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    };
+    void loadHistory();
+    return () => { active = false; };
+  }, [data, market, faction]);
 
   useEffect(() => {
     let active = true;
@@ -167,7 +177,7 @@ export default function Home() {
 
       <section className="content-card">
         <div className="content-heading">
-          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise werden ab jetzt lokal gesammelt. Historische Preise werden ab jetzt lokal gesammelt."}</p></div>
+          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise aus der gemeinsamen Preisdatenbank."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         <div className="view-tabs" role="group" aria-label="Ansicht">
@@ -199,9 +209,9 @@ export default function Home() {
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : "—"}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : "—"}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : "—"}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : "—"}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : "—"}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : "—"}</td>
                   <td className={!hasReliableTrend(item) || !item.change24h ? "muted" : item.change24h > 0 ? "trend-up" : "trend-down"}>{hasReliableTrend(item) && item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
