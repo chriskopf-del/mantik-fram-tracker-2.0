@@ -210,7 +210,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     const pricedDrops=mob.drops.map(drop=>{
       const live=items.find(i=>i.marketPrice>0&&matchesItemName(i,drop.item));
       const measured=live&&everlootData?.available?everlootData.rates.find(rate=>
-        rate.sourceNpcId>0&&rate.itemId===live.id&&normalizeSourceName(rate.sourceName)===normalizeSourceName(mob.name)
+        rate.sourceNpcId>0&&rate.itemId===live.id&&typeof rate.sourceName==="string"&&rate.sourceName.length>0&&Number.isFinite(rate.rate)&&normalizeSourceName(rate.sourceName)===normalizeSourceName(mob.name)
       ):undefined;
       const chance=measured?measured.rate*100:drop.chance;
       return { ...drop, chance, estimatedChance:drop.chance, measured:!!measured, measuredWindows:measured?.kills||0, measuredDrops:measured?.drops||0, reporters:measured?.reporters||0, tier:measured?.tier||"", price:live?.marketPrice||0, itemId:live?.id||0, url:live?.url||"", icon:live?.icon||"" };
