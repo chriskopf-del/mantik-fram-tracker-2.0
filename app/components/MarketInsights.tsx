@@ -56,7 +56,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [assistantLevel,setAssistantLevel]=useState("60");
   const [assistantProfession,setAssistantProfession]=useState("none");
   const [assistantGoal,setAssistantGoal]=useState("balanced");
-  const [assistantProfileReady,setAssistantProfileReady]=useState(false);
+  const [assistantProfileKey,setAssistantProfileKey]=useState<string|null>(null);
   const [hydratedKey,setHydratedKey]=useState<string|null>(null);
   const [history,setHistory]=useState<Record<number,Snapshot[]>>({});
   const [favorites,setFavorites]=useState<number[]>([]);
