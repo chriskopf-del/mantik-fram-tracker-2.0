@@ -136,7 +136,8 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
-  const marketOpportunities=[...items].filter(i=>hasReliableTrend(i)&&i.change24h>0&&i.soldPerDay>0).sort((a,b)=>((b.change24h>0?b.change24h:0)*Math.log1p(b.soldPerDay))-((a.change24h>0?a.change24h:0)*Math.log1p(a.soldPerDay))).slice(0,20);
+  const marketOpportunities=[...items].filter(i=>isLiquidMarketCandidate(i)&&i.change24h>=2).sort((a,b)=>(b.change24h*Math.log1p(b.soldPerDay))-(a.change24h*Math.log1p(a.soldPerDay))).slice(0,20);
+  const marketOpportunityPool=items.filter(i=>isLiquidMarketCandidate(i)&&i.change24h>=2).length;
   const toggleFarmFavorite=(id:string)=>setFarmFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const visibleFarmSpots=farmSpots.filter(spot=>{
     const q=farmSearch.toLowerCase();
@@ -199,7 +200,8 @@ export default function MarketInsights({items,realm,faction}:Props) {
     return {recipe,output,cost,profit,margin:profit/output.marketPrice*100,auctionFee};
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
   const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0).slice(0,5);
-  const assistantMarket=[...items].filter(item=>hasReliableTrend(item)&&item.soldPerDay>0).sort((a,b)=>a.change24h-b.change24h).slice(0,5);
+  const isLiquidMarketCandidate=(item:Item)=>hasReliableTrend(item)&&item.marketPrice>=10000&&item.quantity>=3&&item.soldPerDay>=1&&Math.abs(item.change24h)<=100;
+  const assistantMarket=[...items].filter(item=>isLiquidMarketCandidate(item)&&item.change24h<=-2).sort((a,b)=>b.change24h-a.change24h).slice(0,5);
   const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",name:"",quantity:"1"}]);
   const addAlert=()=>{
     const item=items.find(i=>i.id===Number(alertItem));
@@ -250,7 +252,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
         <div><h3><Pickaxe size={17}/> Was farmen?</h3>{assistantFarm.slice(0,3).map((row,index)=><div className="mover-row assistant-farm-row" key={row.id}><span className="assistant-row-main"><span>#{index+1} {row.mob} · {row.zone}</span><small className="assistant-icons">{row.pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item}</span>)}</small></span><strong>{fmt(row.goldPerHour*assistantTime/60)}</strong></div>)}{!assistantFarm.length&&<p className="tool-note">Noch keine Farm-Drops mit zuordenbarem Marktpreis.</p>}<p className="tool-note">Geschätzter Brutto-Warenwert für {assistantTime} Minuten, basierend auf {assistantKills} Kills/Stunde. Dropchancen sind Schätzungen.</p></div>
         <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row assistant-item-row" key={row.recipe.recipeId}><span className="assistant-row-main"><span className="assistant-item-title">{row.output.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.output.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>#{index+1} {row.output.name}</span></span><small>Material {fmt(row.cost)} · Gebühr {fmt(row.auctionFee)} · Nettomarge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Nettomarge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien und die eingestellte Auktionshausgebühr ({auctionFeePercent} %). Keine Verkaufsgarantie eingerechnet.</p></div>
       </div>
-      <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.slice(0,5).map(item=><div className="mover-row assistant-item-row" key={item.id}><span className="assistant-row-main"><span className="assistant-item-title">{item.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+item.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>{item.name}</span></span><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · <strong className={item.change24h>0?"trend-up":"trend-down"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}% in 24h</strong></small></span><strong>{fmt(item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Das sind Beobachtungskandidaten mit negativem Trend und Verkäufen – kein Nachweis, dass der Preis wieder steigt. Prüfe vor einem Kauf die Preishistorie und das Angebot.</p></div>
+      <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.slice(0,5).map(item=><div className="mover-row assistant-item-row" key={item.id}><span className="assistant-row-main"><span className="assistant-item-title">{item.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+item.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>{item.name}</span></span><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · <strong className={item.change24h>0?"trend-up":"trend-down"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}% in 24h</strong></small></span><strong>{fmt(item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Es werden nur Items mit mindestens 1 Verkauf/Tag, 3 Angeboten, mindestens 1 G Marktwert und einem Rückgang zwischen 2 % und 100 % angezeigt. Ein fallender Preis ist kein Nachweis für eine Erholung. Prüfe vor einem Kauf die Preishistorie und das Angebot.</p></div>
       <p className="tool-note">Datenbasis: aktuell geladene Umbral-Marktdaten, hinterlegte Rezeptmaterialien und Farmspot-Schätzungen. Der Assistent berechnet keine garantierten Gewinne. Bei unvollständigen Marktpreisen werden Rezepte nicht empfohlen. Farmwerte sind theoretische Brutto-Erwartungswerte und keine gemessenen Gold-pro-Stunde-Ergebnisse.</p>
     </div>}
 
@@ -268,12 +270,12 @@ export default function MarketInsights({items,realm,faction}:Props) {
     </div>}
 
     {tab==="opportunities"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Items mit positivem 24h-Trend und tatsächlichen Verkäufen. Sortierung gewichtet Kursbewegung und Verkäufe pro Tag.</p></div></div>
+      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Nur ausreichend liquide Items: mindestens 1 Verkauf/Tag, 3 Angebote, mindestens 1 G Marktwert und ein plausibler 24h-Trend zwischen +2 % und +100 %. Sortiert nach Kursbewegung und Handelsaktivität.</p></div></div>
       <div className="opportunity-list">{marketOpportunities.map((item,index)=><div className="opportunity-row" key={item.id}>
         <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{item.name}</strong><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag</small></div>
         <strong className={item.change24h>0?"trend-up":"muted"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}%</strong><strong>{fmt(item.marketPrice)}</strong><a href={item.url} target="_blank" rel="noreferrer">Markt ↗</a>
       </div>)}</div>
-      <p className="tool-note">Das ist ein Beobachtungsfilter, keine Kauf- oder Gewinnempfehlung. Ein steigender Preis bei vielen Verkäufen kann auf Aktivität hindeuten; Gebühren, Preismanipulation und tatsächliche Verkaufserlöse sind nicht bekannt.</p>
+      <p className="tool-note">{marketOpportunities.length} passende Items gefunden. Extremwerte, sehr geringe Angebotsmengen und schwach gehandelte Items werden bewusst ausgefiltert. Das ist ein Beobachtungsfilter, keine Kauf- oder Gewinnempfehlung; Gebühren, Preismanipulation und tatsächliche Verkaufserlöse sind nicht bekannt.</p>
     </div>}
 
     {tab==="crafting"&&<div className="tool-content">
