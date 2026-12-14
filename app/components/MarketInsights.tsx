@@ -265,7 +265,12 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     if(profit<=0||cost>assistantGold)return null;
     return {recipe,output,cost,profit,margin:profit/output.marketPrice*100,auctionFee};
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
-  const playerLevel=Math.max(1,Math.min(60,Number(assistantLevel)||60));\n  const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)).slice(0,5);\n  const farmPlanValue=assistantFarm[0]?assistantFarm[0].goldPerHour*assistantTime/60:0;\n  const craftPlan=assistantCrafts[0]||null;\n  const coachChoices=[...(assistantFarm[0]?[{kind:"farm",label:"Farmrunde",value:farmPlanValue,detail:assistantFarm[0].mob+" · "+assistantFarm[0].zone}]:[]),...(craftPlan?[{kind:"craft",label:"Herstellen",value:craftPlan.profit,detail:craftPlan.output.name+" · 1 Herstellung"}]:[])].sort((a,b)=>b.value-a.value);\n  const coachBest=coachChoices[0]||null;
+  const playerLevel=Math.max(1,Math.min(60,Number(assistantLevel)||60));
+  const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0&&row.minLevel<=playerLevel&&row.maxLevel>=Math.max(1,playerLevel-10)).slice(0,5);
+  const farmPlanValue=assistantFarm[0]?assistantFarm[0].goldPerHour*assistantTime/60:0;
+  const craftPlan=assistantCrafts[0]||null;
+  const coachChoices=[...(assistantFarm[0]?[{kind:"farm",label:"Farmrunde",value:farmPlanValue,detail:assistantFarm[0].mob+" · "+assistantFarm[0].zone}]:[]),...(craftPlan?[{kind:"craft",label:"Herstellen",value:craftPlan.profit,detail:craftPlan.output.name+" · 1 Herstellung"}]:[])].sort((a,b)=>b.value-a.value);
+  const coachBest=coachChoices[0]||null;
   const assistantMarket=items.flatMap(item=>{
     if(!isLiquidMarketCandidate(item)||item.change24h>-2||item.change24h<-25)return [];
     const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=Date.now()-3*24*60*60*1000&&point.price>0);
