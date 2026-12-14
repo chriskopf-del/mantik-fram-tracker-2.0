@@ -203,6 +203,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const mobFarmSpots = farmSpots.filter(spot=>spot.kind==="mob");
   const mapZones=farmAreas.filter(area=>area.type==="zone"&&area.continent===mapContinent);
   const mapZoneSpots=farmSpots.filter(spot=>spot.zone===mapZone||(spot.zones||[]).includes(mapZone));
+  const mapRouteSpots=mapRouteIds.map(id=>farmSpots.find(spot=>spot.id===id)).filter((spot):spot is (typeof farmSpots)[number]=>Boolean(spot));
   const mapZoneDrops=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({drop,mob,spot,item:items.find(item=>matchesItemName(item,drop.item))}))));
   const mapContinentSpots=farmSpots.filter(spot=>spot.continent===mapContinent||spot.continent.includes(mapContinent));
   const mapContinentMarkers=mapContinentSpots.flatMap(spot=>(spot.zones?.length?spot.zones:[spot.zone]).filter(zone=>farmAreas.some(area=>area.name===zone&&area.continent===mapContinent)).map(zone=>({spot,zone})));
