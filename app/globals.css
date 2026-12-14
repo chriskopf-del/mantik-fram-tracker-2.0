@@ -346,3 +346,7 @@ footer span:first-child,footer a { color:#9fc4ff; }
 /* Make Gold Assistant trend labels easier to scan */
 .assistant-item-row .assistant-row-main > small { color:#c2ccda; font-size:12px; line-height:1.5; }
 .assistant-item-row .assistant-row-main > small strong { font-size:12px; font-weight:800; }
+
+
+/* Historical price availability labels */
+.history-status { display:inline-block; max-width:120px; color:#8798ad; font-size:10px; line-height:1.35; white-space:normal; }
