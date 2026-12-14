@@ -52,6 +52,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
   const [assistantMinutes,setAssistantMinutes]=useState("30");
+  const [everlootData,setEverlootData]=useState<{available:boolean;dataAsOf:string|null;loadedRates:number;totalRates:number;rates:{sourceNpcId:number;itemId:number;kills:number;drops:number;rate:number;reporters:number;tier:string;sourceName:string}[];attribution?:{credit?:string;licence?:string}|null}|null>(null);
   const [assistantBudget,setAssistantBudget]=useState("1000");
   const [assistantLevel,setAssistantLevel]=useState("60");
   const [assistantProfession,setAssistantProfession]=useState("none");
@@ -83,7 +84,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [craftMaterials,setCraftMaterials]=useState<{id:string;name:string;quantity:string}[]>([{id:"",name:"",quantity:"1"}]);
   const [craftHydratedKey,setCraftHydratedKey]=useState<string|null>(null);
 
-  useEffect(()=>{
+  useEffect(()=>{\n    let active=true;\n    fetch("/api/everloot").then(response=>response.ok?response.json():Promise.reject(new Error("Everloot nicht erreichbar"))).then(data=>{if(active)setEverlootData(data);}).catch(()=>{if(active)setEverlootData({available:false,dataAsOf:null,loadedRates:0,totalRates:0,rates:[]});});\n    return ()=>{active=false;};\n  },[]);\n\n  useEffect(()=>{
     const saved=read<{outputId:string;batch:string;outputPrice:string;materials:{id:string;name:string;quantity:string}[]}>(storageKey+":crafting",{outputId:"",batch:"1",outputPrice:"",materials:[{id:"",name:"",quantity:"1"}]});
     setCraftOutputId(saved.outputId||"");
     setCraftBatch(saved.batch||"1");
@@ -321,6 +322,11 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <label>Verfügbares Gold<input type="number" min="0" step="50" value={assistantBudget} onChange={e=>setAssistantBudget(e.target.value)}/></label>
         <label>Geschätzte Kills pro Stunde<input type="number" min="1" max="2000" step="10" value={farmKillsPerHour} onChange={e=>setFarmKillsPerHour(e.target.value)}/></label>
         <span>Aktiv: {realm.toUpperCase()} · {faction==="all"?"Alle Fraktionen":faction==="alliance"?"Allianz":faction==="horde"?"Horde":"Neutral"}</span>
+      </div>
+      <div className="assistant-everloot-status">
+        <strong>Everloot-Dropdaten</strong>
+        {everlootData?.available?<span>{everlootData.loadedRates.toLocaleString("de-DE")} beobachtete Drop-Raten geladen · Datenstand {everlootData.dataAsOf?new Date(everlootData.dataAsOf).toLocaleString("de-DE"):"unbekannt"}</span>:<span>Externe Dropdaten aktuell nicht erreichbar oder noch nicht verfügbar. Die Farmempfehlungen verwenden weiterhin die vorhandenen Mantik-Farmdaten.</span>}
+        <small>Everloot-Daten werden separat angezeigt und erst nach Abgleich von NPC- und Item-IDs in die Farmbewertung übernommen.</small>
       </div>
       <div className="assistant-duration-picker">
         <strong>Wie lange möchtest du farmen?</strong>
