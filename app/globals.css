@@ -342,3 +342,7 @@ footer span:first-child,footer a { color:#9fc4ff; }
 .assistant-item-row > strong,.assistant-farm-row > strong { flex:0 0 auto; }
 
 @media (max-width: 700px) { .assistant-item-title img { width:36px; height:36px; flex-basis:36px; } .assistant-icon-item img { width:28px; height:28px; flex-basis:28px; } }
+
+/* Make Gold Assistant trend labels easier to scan */
+.assistant-item-row .assistant-row-main > small { color:#c2ccda; font-size:12px; line-height:1.5; }
+.assistant-item-row .assistant-row-main > small strong { font-size:12px; font-weight:800; }
