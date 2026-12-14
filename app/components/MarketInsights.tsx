@@ -68,6 +68,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const [craftOutputId,setCraftOutputId]=useState("");
   const [craftBatch,setCraftBatch]=useState("1");
   const [craftOutputPrice,setCraftOutputPrice]=useState("");
+  const [auctionFeePercent,setAuctionFeePercent]=useState("5");
   const [craftMaterials,setCraftMaterials]=useState<{id:string;name:string;quantity:string}[]>([{id:"",name:"",quantity:"1"}]);
   const [craftHydratedKey,setCraftHydratedKey]=useState<string|null>(null);
 
@@ -179,7 +180,9 @@ export default function MarketInsights({items,realm,faction}:Props) {
   const craftMaterialsCost=craftMaterialRows.reduce((sum,row)=>sum+row.cost,0)*craftCount;
   const craftOutputMarketPrice=craftOutput?.marketPrice||((Number(craftOutputPrice)||0)*10000);
   const craftGross=craftOutputMarketPrice*craftCount;
-  const craftNet=craftGross-craftMaterialsCost;
+  const feeRate=Math.max(0,Math.min(100,Number(auctionFeePercent)||0))/100;
+  const craftAuctionFee=craftGross*feeRate;
+  const craftNet=craftGross-craftAuctionFee-craftMaterialsCost;
   const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
   const assistantTime=Math.max(5,Math.min(480,Number(assistantMinutes)||30));
   const assistantKills=Math.max(1,Math.min(2000,Number(farmKillsPerHour)||100));
@@ -190,9 +193,10 @@ export default function MarketInsights({items,realm,faction}:Props) {
     const materials=recipe.materials.map(material=>({material,item:items.find(item=>item.id===material.id)||items.find(item=>matchesItemName(item,material.name))}));
     if(!materials.length||materials.some(row=>!row.item||row.item.marketPrice<=0))return null;
     const cost=materials.reduce((sum,row)=>sum+row.item!.marketPrice*row.material.quantity,0);
-    const profit=output.marketPrice-cost;
+    const auctionFee=output.marketPrice*feeRate;
+    const profit=output.marketPrice-auctionFee-cost;
     if(profit<=0||cost>assistantGold)return null;
-    return {recipe,output,cost,profit,margin:profit/output.marketPrice*100};
+    return {recipe,output,cost,profit,margin:profit/output.marketPrice*100,auctionFee};
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
   const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0).slice(0,5);
   const assistantMarket=[...items].filter(item=>hasReliableTrend(item)&&item.soldPerDay>0).sort((a,b)=>a.change24h-b.change24h).slice(0,5);
@@ -244,7 +248,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
       </div>
       <div className="movers-grid">
         <div><h3><Pickaxe size={17}/> Was farmen?</h3>{assistantFarm.slice(0,3).map((row,index)=><div className="mover-row assistant-farm-row" key={row.id}><span className="assistant-row-main"><span>#{index+1} {row.mob} · {row.zone}</span><small className="assistant-icons">{row.pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item}</span>)}</small></span><strong>{fmt(row.goldPerHour*assistantTime/60)}</strong></div>)}{!assistantFarm.length&&<p className="tool-note">Noch keine Farm-Drops mit zuordenbarem Marktpreis.</p>}<p className="tool-note">Geschätzter Brutto-Warenwert für {assistantTime} Minuten, basierend auf {assistantKills} Kills/Stunde. Dropchancen sind Schätzungen.</p></div>
-        <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row assistant-item-row" key={row.recipe.recipeId}><span className="assistant-row-main"><span className="assistant-item-title">{row.output.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.output.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>#{index+1} {row.output.name}</span></span><small>Material {fmt(row.cost)} · Marge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Marge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien. Keine Gebühren oder Verkaufsgarantie eingerechnet.</p></div>
+        <div><h3><Database size={17}/> Was herstellen?</h3>{assistantCrafts.slice(0,3).map((row,index)=><div className="mover-row assistant-item-row" key={row.recipe.recipeId}><span className="assistant-row-main"><span className="assistant-item-title">{row.output.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+row.output.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>#{index+1} {row.output.name}</span></span><small>Material {fmt(row.cost)} · Gebühr {fmt(row.auctionFee)} · Nettomarge {row.margin.toLocaleString("de-DE",{maximumFractionDigits:1})}%</small></span><strong className="trend-up">+{fmt(row.profit)}</strong></div>)}{!assistantCrafts.length&&<p className="tool-note">Mit den aktuellen Preisen und deinem Budget wurde kein vollständig bepreistes Rezept mit positiver Marge gefunden.</p>}<p className="tool-note">Nettomarge pro Herstellung: Marktwert des Outputs minus alle gelisteten Materialien und die eingestellte Auktionshausgebühr ({auctionFeePercent} %). Keine Verkaufsgarantie eingerechnet.</p></div>
       </div>
       <div><h3><TrendingDown size={17}/> Was beobachten / günstig einkaufen?</h3>{assistantMarket.slice(0,5).map(item=><div className="mover-row assistant-item-row" key={item.id}><span className="assistant-row-main"><span className="assistant-item-title">{item.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+item.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}<span>{item.name}</span></span><small>{item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · <strong className={item.change24h>0?"trend-up":"trend-down"}>{item.change24h>0?"+":""}{item.change24h.toLocaleString("de-DE")}% in 24h</strong></small></span><strong>{fmt(item.marketPrice)}</strong></div>)}{!assistantMarket.length&&<p className="tool-note">Keine ausreichend belastbaren Trenddaten verfügbar.</p>}<p className="tool-note">Das sind Beobachtungskandidaten mit negativem Trend und Verkäufen – kein Nachweis, dass der Preis wieder steigt. Prüfe vor einem Kauf die Preishistorie und das Angebot.</p></div>
       <p className="tool-note">Datenbasis: aktuell geladene Umbral-Marktdaten, hinterlegte Rezeptmaterialien und Farmspot-Schätzungen. Der Assistent berechnet keine garantierten Gewinne. Bei unvollständigen Marktpreisen werden Rezepte nicht empfohlen. Farmwerte sind theoretische Brutto-Erwartungswerte und keine gemessenen Gold-pro-Stunde-Ergebnisse.</p>
@@ -277,6 +281,7 @@ export default function MarketInsights({items,realm,faction}:Props) {
       <div className="tool-form craft-form">
         <label>Fertiges Item<select value={craftOutputId} onChange={e=>selectCraftOutput(e.target.value)}><option value="">Item auswählen</option>{items.filter(i=>!/^(rezept|recipe)\s*:/i.test(i.name.trim())).map(i=><option key={i.id} value={i.id}>{i.name} · {fmt(i.marketPrice)}</option>)}</select></label>
         <label>Anzahl Herstelllungen<input type="number" min="1" step="1" value={craftBatch} onChange={e=>setCraftBatch(e.target.value)}/></label>
+        <label>Auktionshausgebühr (%)<input type="number" min="0" max="100" step="0.5" value={auctionFeePercent} onChange={e=>setAuctionFeePercent(e.target.value)}/></label>
       </div>
       {craftOutput&&craftOutput.marketPrice<=0&&<label className="craft-output-price">Manueller Verkaufspreis des Ausgabe-Items (Gold)<input type="number" min="0" step="0.01" value={craftOutputPrice} onChange={e=>setCraftOutputPrice(e.target.value)} placeholder="z. B. 125.50"/></label>}
       <div className="craft-materials">
@@ -291,10 +296,11 @@ export default function MarketInsights({items,realm,faction}:Props) {
       {craftReady&&<div className="history-summary craft-summary">
         <div><small>VERKAUFSWERT · {craftCount} STK.</small><strong>{fmt(craftGross)}</strong></div>
         <div><small>MATERIALKOSTEN</small><strong>{fmt(craftMaterialsCost)}</strong></div>
-        <div><small>ERGEBNIS / CHARGE</small><strong className={craftNet>=0?"trend-up":"trend-down"}>{craftNet>=0?"+":""}{fmt(craftNet)}</strong></div>
+        <div><small>AUKTIONSHAUSGEBÜHR</small><strong>{fmt(craftAuctionFee)}</strong></div>
+        <div><small>NETTOERGEBNIS / CHARGE</small><strong className={craftNet>=0?"trend-up":"trend-down"}>{craftNet>=0?"+":""}{fmt(craftNet)}</strong></div>
       </div>}
       {!craftReady&&<div className="tool-empty"><Database size={24}/><strong>Crafting konfigurieren</strong><span>Wähle das fertige Item und mindestens ein Material aus, um die Kalkulation zu sehen.</span></div>}
-      {craftReady&&<p className="tool-note">Rechnung auf Basis der aktuellen Marktwerte: Verkaufspreis minus Materialkosten. Rezept-Reagenzien stammen aus dem WoW-Forever-Datensatz; Preise aus dem aktuell geladenen Umbral-Markt. Nicht enthalten sind Einlagen, Herstellungsprocs, zusätzliche Kosten, Preisänderungen und nicht verkaufte Ware. Das Ergebnis ist eine Schätzung, kein garantierter Gewinn.</p>}
+      {craftReady&&<p className="tool-note">Rechnung auf Basis der aktuellen Marktwerte: Verkaufspreis minus Materialkosten und der eingestellten Auktionshausgebühr von {auctionFeePercent} %. Der Gebührensatz ist anpassbar und sollte passend zum Auktionshaus geprüft werden. Nicht enthalten sind Einlagen, Herstellungsprocs, zusätzliche Kosten, Preisänderungen und nicht verkaufte Ware. Das Ergebnis ist eine Schätzung, kein garantierter Gewinn.</p>}
     </div>}
 
     {tab==="watch"&&<div className="tool-content">
