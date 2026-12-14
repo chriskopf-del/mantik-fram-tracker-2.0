@@ -84,7 +84,13 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [craftMaterials,setCraftMaterials]=useState<{id:string;name:string;quantity:string}[]>([{id:"",name:"",quantity:"1"}]);
   const [craftHydratedKey,setCraftHydratedKey]=useState<string|null>(null);
 
-  useEffect(()=>{\n    let active=true;\n    fetch("/api/everloot").then(response=>response.ok?response.json():Promise.reject(new Error("Everloot nicht erreichbar"))).then(data=>{if(active)setEverlootData(data);}).catch(()=>{if(active)setEverlootData({available:false,dataAsOf:null,loadedRates:0,totalRates:0,rates:[]});});\n    return ()=>{active=false;};\n  },[]);\n\n  useEffect(()=>{
+  useEffect(()=>{
+    let active=true;
+    fetch("/api/everloot").then(response=>response.ok?response.json():Promise.reject(new Error("Everloot nicht erreichbar"))).then(data=>{if(active)setEverlootData(data);}).catch(()=>{if(active)setEverlootData({available:false,dataAsOf:null,loadedRates:0,totalRates:0,rates:[]});});
+    return ()=>{active=false;};
+  },[]);
+
+  useEffect(()=>{
     const saved=read<{outputId:string;batch:string;outputPrice:string;materials:{id:string;name:string;quantity:string}[]}>(storageKey+":crafting",{outputId:"",batch:"1",outputPrice:"",materials:[{id:"",name:"",quantity:"1"}]});
     setCraftOutputId(saved.outputId||"");
     setCraftBatch(saved.batch||"1");
