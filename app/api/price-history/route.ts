@@ -29,7 +29,6 @@ export async function GET(request: Request) {
     captured_at: `gte.${new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()}`,
     item_id: `in.(${ids.join(",")})`,
     order: "captured_at.asc",
-    limit: "10000"
   });
 
   try {
