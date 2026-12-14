@@ -251,7 +251,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const craftAuctionFee=craftGross*feeRate;
   const craftNet=craftGross-craftAuctionFee-craftMaterialsCost;
   const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
-  const assistantTime=Math.max(5,Math.min(480,Number(assistantMinutes)||30));
+  const assistantTime=Math.max(5,Math.min(600,Number(assistantMinutes)||30));
   const assistantKills=Math.max(1,Math.min(2000,Number(farmKillsPerHour)||100));
   const assistantGold=Math.max(0,Number(assistantBudget)||0)*10000;
   const assistantCrafts=recipes.map(recipe=>{
@@ -340,14 +340,16 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <div><small>BEWERTBARE FARMS</small><strong>{assistantFarm.length}</strong></div>
       </div>
       <div className="assistant-duration-results">
-        {[30,60,120,600].map(minutes=>{
-          const best=assistantFarm[0];
-          return <div className="assistant-duration-card" key={minutes}>
-            <small>{minutes===30?"KURZE SESSION":minutes===60?"STANDARD-SESSION":minutes===120?"LÄNGERE SESSION":"LANGER FARM-BLOCK"}</small>
-            <h3>{minutes===30?"30 Minuten":minutes===60?"1 Stunde":minutes===120?"2 Stunden":"10 Stunden"}</h3>
-            {best?<><strong className="assistant-duration-value">{fmt(best.goldPerHour*minutes/60)}</strong><span className="tool-note">Theoretischer Brutto-Warenwert</span><b>{best.mob} · {best.zone}</b><small className="assistant-icons">{best.pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item} · {fmt(drop.price)}</span>)}</small></>:<p className="tool-note">Keine bewertbaren Farm-Drops für dein Level.</p>}
-          </div>;
-        })}
+        <article className="assistant-duration-card assistant-duration-card-selected">
+          <small>DEIN GEWÄHLTES ZEITFENSTER</small>
+          <h3>{assistantTime===30?"30 Minuten":assistantTime===60?"1 Stunde":assistantTime===120?"2 Stunden":assistantTime===600?"10 Stunden":assistantTime+" Minuten"}</h3>
+          {assistantFarm[0]?<>
+            <strong className="assistant-duration-value">{fmt(assistantFarm[0].goldPerHour*assistantTime/60)}</strong>
+            <span className="tool-note">Theoretischer Brutto-Warenwert für {assistantTime} Minuten</span>
+            <b>{assistantFarm[0].mob} · {assistantFarm[0].zone}</b>
+            <small className="assistant-icons">{assistantFarm[0].pricedDrops.slice(0,4).map(drop=><span className="assistant-icon-item" key={drop.item}>{drop.icon&&<img src={"https://wow.zamimg.com/images/wow/icons/medium/"+drop.icon+".jpg"} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>}{drop.item} · {fmt(drop.price)}</span>)}</small>
+          </>:<p className="tool-note">Keine bewertbaren Farm-Drops für dein Level.</p>}
+        </article>
       </div>
       <div className="assistant-evidence-grid">
         <article className="assistant-evidence-card">
