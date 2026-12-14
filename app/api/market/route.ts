@@ -20,7 +20,7 @@ type ApiItems = {
 async function getJson<T>(url: string, forceRefresh = false): Promise<T> {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, "Accept": "application/json" },
-    ...(forceRefresh ? { cache: "no-store" as const } : { next: { revalidate: 1800 } })
+    cache: "no-store" as const
   });
   if (!response.ok) throw new Error("Umbral Market returned HTTP " + response.status);
   return response.json() as Promise<T>;
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     const houses = await getJson<{ sets: HouseSet[] }>(API + "/houses?region=eu", forceRefresh);
     const marketSet = houses.sets.find((entry) => entry.ruleset === realm);
     if (!marketSet) {
-      return NextResponse.json({ error: "Für diesen Realm wurde kein Auktionshaus gefunden." }, { status: 404 });
+      return NextResponse.json({ error: "Für diesen Realm wurde kein Auktionshaus gefunden." }, { status: 404, headers: { "Cache-Control": "no-store, max-age=0" } });
     }
 
     const factions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
@@ -127,12 +127,12 @@ export async function GET(request: Request) {
       items,
       credit: "Data by Umbral Market",
       home: "https://umbralmarket.com/forever"
-    });
+    }, { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
     return NextResponse.json(
       { error: "Marktdaten konnten nicht geladen werden.", detail },
-      { status: 502 }
+      { status: 502, headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   }
 }
