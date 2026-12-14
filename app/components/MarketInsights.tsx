@@ -8,7 +8,7 @@ import recipeData from "../data/recipes.json";
 type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:string; materials:{id:number;name:string;quantity:number}[]; source:string };
 const recipes = recipeData as Recipe[];
 
-type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; quantity:number; url:string };
+type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; quantity:number; auctions?:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string; priceHistory:Record<number,Snapshot[]> };
 type Snapshot = { at:number; price:number };
 type AlertRule = { id:string; itemId:number; itemName:string; target:number; active:boolean; fired:boolean };
@@ -28,7 +28,8 @@ const normalizeItemName = (value:string) => value
   .replace(/^(rezept|recipe)\s*:\s*/i,"")
   .replace(/[^a-z0-9]+/g,"");
 const hasReliableTrend = (item:Item) => item.marketPrice>=1000 && item.minPrice>0 && item.quantity>0 && Number.isFinite(item.change24h) && Math.abs(item.change24h)<=500;
-const isLiquidMarketCandidate = (item:Item) => hasReliableTrend(item) && item.marketPrice>=10000 && item.quantity>=3 && item.soldPerDay>=1 && Math.abs(item.change24h)<=100;
+const offerCount = (item:Item) => Number.isFinite(item.auctions) ? Number(item.auctions) : item.quantity;
+const isLiquidMarketCandidate = (item:Item) => hasReliableTrend(item) && item.marketPrice>=10000 && offerCount(item)>=3 && item.soldPerDay>=1 && Math.abs(item.change24h)<=100;
 const matchesItemName = (item:Item, name:string) => {
   const target=normalizeItemName(name);
   return !!target && (normalizeItemName(item.name)===target || normalizeItemName(item.nameEn||"")===target);
@@ -138,7 +139,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
   const opportunityNow=Date.now();
-  const opportunityEligibleItems=items.filter(item=>item.marketPrice>=10000&&item.minPrice>0&&item.quantity>=3&&item.soldPerDay>=1);
+  const opportunityEligibleItems=items.filter(item=>item.marketPrice>=10000&&item.minPrice>0&&offerCount(item)>=3&&item.soldPerDay>=1);
   const opportunityHistoryStats=opportunityEligibleItems.map(item=>{
     const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=opportunityNow-7*24*60*60*1000&&point.price>0).sort((a,b)=>a.at-b.at);
     return {samples:samples.length,span:samples.length>1?samples[samples.length-1].at-samples[0].at:0};
@@ -148,8 +149,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const opportunityBestSpan=opportunityHistoryStats.reduce((best,row)=>Math.max(best,row.span),0);
   const opportunityProgress=Math.min(100,Math.round(opportunityBestSpan/(3*24*60*60*1000)*100));
   const marketOpportunityRows=items.flatMap(item=>{
-    const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=Date.now()-7*24*60*60*1000&&point.price>0).sort((a,b)=>a.at-b.at);
-    if(item.marketPrice<10000||item.minPrice<=0||item.quantity<3||item.soldPerDay<1||samples.length<4||samples[samples.length-1].at-samples[0].at<3*24*60*60*1000)return [];
+    const samples=(priceHistory[item.id]||[]).filter(point=>point.at>=opportunityNow-7*24*60*60*1000&&point.price>0).sort((a,b)=>a.at-b.at);
+    if(item.marketPrice<10000||item.minPrice<=0||offerCount(item)<3||item.soldPerDay<1||samples.length<4||samples[samples.length-1].at-samples[0].at<3*24*60*60*1000)return [];
     const sorted=samples.map(point=>point.price).sort((a,b)=>a-b);
     const mid=Math.floor(sorted.length/2);
     const reference=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
@@ -157,11 +158,22 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     const discount=(reference-item.marketPrice)/reference*100;
     const netResale=reference*(1-feeRate);
     const flipMargin=(netResale-item.minPrice)/item.minPrice*100;
-    if(discount<15||flipMargin<15)return [];
-    return [{item,reference,discount,flipMargin,netResale,samples:samples.length}];
-  }).sort((a,b)=>(b.flipMargin+b.discount)-(a.flipMargin+a.discount)).slice(0,20);
+    const deviations=sorted.map(price=>Math.abs(price-reference)).sort((a,b)=>a-b);
+    const madMid=Math.floor(deviations.length/2);
+    const volatility=(deviations.length%2?deviations[madMid]:(deviations[madMid-1]+deviations[madMid])/2)/reference*100;
+    const recentCutoff=opportunityNow-24*60*60*1000;
+    const recent=samples.filter(point=>point.at>=recentCutoff);
+    const prior=samples.filter(point=>point.at<recentCutoff);
+    const recentMedian=recent.length?recent.map(point=>point.price).sort((a,b)=>a-b)[Math.floor(recent.length/2)]:item.marketPrice;
+    const priorMedian=prior.length?prior.map(point=>point.price).sort((a,b)=>a-b)[Math.floor(prior.length/2)]:reference;
+    const recentChange=prior.length&&priorMedian>0?(recentMedian-priorMedian)/priorMedian*100:0;
+    if(discount<15||flipMargin<15||volatility>35||recentChange<-25)return [];
+    const liquidityScore=Math.min(100,Math.round(Math.log10(1+item.soldPerDay)*35+Math.min(offerCount(item),30)*1.5));
+    const riskScore=Math.min(100,Math.round(volatility*1.5+Math.max(0,-recentChange)*1.2));
+    const opportunityScore=Math.max(0,Math.round(flipMargin*0.55+discount*0.25+liquidityScore*0.2-riskScore*0.25));
+    return [{item,reference,discount,flipMargin,netResale,samples:samples.length,volatility,recentChange,liquidityScore,riskScore,opportunityScore,offers:offerCount(item)}];
+  }).sort((a,b)=>b.opportunityScore-a.opportunityScore).slice(0,20);
   const marketOpportunities=marketOpportunityRows;
-  const marketOpportunityPool=marketOpportunityRows.length;
   const toggleFarmFavorite=(id:string)=>setFarmFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const visibleFarmSpots=farmSpots.filter(spot=>{
     const q=farmSearch.toLowerCase();
@@ -224,7 +236,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     return {recipe,output,cost,profit,margin:profit/output.marketPrice*100,auctionFee};
   }).filter((row):row is NonNullable<typeof row>=>!!row).sort((a,b)=>b.profit-a.profit).slice(0,5);
   const assistantFarm=farmPotential.filter(row=>row.goldPerHour>0).slice(0,5);
-  const assistantMarket=[...items].filter(item=>isLiquidMarketCandidate(item)&&item.change24h<=-2).sort((a,b)=>b.change24h-a.change24h).slice(0,5);
+  const assistantMarket=[...items].filter(item=>isLiquidMarketCandidate(item)&&item.change24h<=-2&&item.change24h>=-25).sort((a,b)=>a.change24h-b.change24h).slice(0,5);
   const addCraftMaterial=()=>setCraftMaterials(old=>[...old,{id:"",name:"",quantity:"1"}]);
   const addAlert=()=>{
     const item=items.find(i=>i.id===Number(alertItem));
@@ -293,7 +305,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     </div>}
 
     {tab==="opportunities"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Zeigt nur mögliche Kauf-/Flip-Kandidaten mit mindestens 4 Preispunkten über mindestens 3 Tage, mindestens 1 Verkauf/Tag und 3 Angeboten. Der aktuelle Marktwert muss mindestens 15 % unter dem 7-Tage-Median liegen; der rechnerische Wiederverkauf muss nach Gebühr mindestens 15 % Marge bieten.</p></div></div>
+      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Marktchancen</h3><p>Zeigt nur mögliche Kauf-/Flip-Kandidaten mit mindestens 4 Preispunkten über mindestens 3 Tage, mindestens 1 Verkauf/Tag und 3 aktiven Angeboten. Stark schwankende oder zuletzt stark einbrechende Preise werden aussortiert. Der aktuelle Marktwert muss mindestens 15 % unter dem 7-Tage-Median liegen; der rechnerische Wiederverkauf muss nach Gebühr mindestens 15 % Marge bieten.</p></div></div>
       {!marketOpportunities.length&&<div className="tool-empty opportunity-status">
         <TrendingUp size={24}/>
         <strong>{opportunityEligibleItems.length===0?"Noch keine ausreichend liquiden Items":opportunityHistoryReady===0?"Preishistorie wird aufgebaut":"Aktuell keine passenden Marktchancen"}</strong>
@@ -306,11 +318,11 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         {opportunityEligibleItems.length>0&&opportunityHistoryReady===0&&<small>{opportunityProgress}% des benötigten Beobachtungszeitraums erreicht · Datensammlung läuft automatisch weiter.</small>}
       </div>}
       <div className="opportunity-list">{marketOpportunities.map((row,index)=><div className="opportunity-row" key={row.item.id}>
-        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{row.item.name}</strong><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.samples} Preispunkte</small></div>
+        <span className="rank-number">#{index+1}</span><div className="opportunity-name"><strong>{row.item.name}</strong><small>{row.item.soldPerDay.toLocaleString("de-DE",{maximumFractionDigits:1})} Verkäufe/Tag · {row.offers} Angebote · {row.samples} Preispunkte</small></div>
         <strong className="trend-up">−{row.discount.toLocaleString("de-DE",{maximumFractionDigits:1})}% zum 7T-Median</strong><strong>{fmt(row.item.minPrice)}</strong><a href={row.item.url} target="_blank" rel="noreferrer">Markt ↗</a>
-        <small>Referenz {fmt(row.reference)} · rechnerische Flip-Marge {row.flipMargin.toLocaleString("de-DE",{maximumFractionDigits:1})}% nach {Math.round(feeRate*100)}% Gebühr</small>
+        <small>Median {fmt(row.reference)} · Netto-Marge {row.flipMargin.toLocaleString("de-DE",{maximumFractionDigits:1})}% · Schwankung {row.volatility.toLocaleString("de-DE",{maximumFractionDigits:1})}% · Score {row.opportunityScore}/100</small>
       </div>)}</div>
-      <p className="tool-note">{marketOpportunities.length} Kandidaten erfüllen aktuell alle Filter. Grundlage ist der Median der gemeinsamen Preishistorie der letzten 7 Tage. Die Marge kalkuliert den Einkauf zum niedrigsten Angebot und einen möglichen Wiederverkauf zum historischen Median abzüglich der eingestellten Gebühr. Das ist eine rechnerische Chance, kein garantierter Verkauf: Gebührenannahme, Preisrückkehr, Nachfrage und tatsächliche Verkaufserlöse können abweichen. Ohne genügend Historie wird ein Item bewusst nicht angezeigt.</p>
+      <p className="tool-note">{marketOpportunities.length} Kandidaten erfüllen aktuell alle Filter. Grundlage ist der Median der gemeinsamen Preishistorie der letzten 7 Tage. Die Marge kalkuliert den Einkauf zum niedrigsten Angebot und einen möglichen Wiederverkauf zum historischen Median abzüglich der eingestellten Gebühr. Der Score gewichtet Netto-Marge, Rabatt, Liquidität und historische Preisschwankung; stark fallende oder volatile Kandidaten werden ausgeschlossen. Das bleibt eine rechnerische Chance, kein garantierter Verkauf: Gebührenannahme, Preisrückkehr, Nachfrage und tatsächliche Verkaufserlöse können abweichen. Ohne genügend Historie wird ein Item bewusst nicht angezeigt.</p>
     </div>}
 
     {tab==="crafting"&&<div className="tool-content">
