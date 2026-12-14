@@ -12,7 +12,7 @@ local sessionStartedAt
 local sessionStartGold
 local elapsedBeforeReload = 0
 
-local function FormatMoney copper
+local function FormatMoney(copper)
     copper = math.max(0, tonumber(copper) or 0)
     local gold = math.floor(copper / 10000)
     local silver = math.floor((copper % 10000) / 100)
