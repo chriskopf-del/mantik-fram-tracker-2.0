@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Mantik Companion
+## Notes: Dein WoW Forever Farm-Begleiter.
+## Author: Mantik
+## Version: 0.1.0
+## SavedVariables: MantikDB
+
+Core.lua
