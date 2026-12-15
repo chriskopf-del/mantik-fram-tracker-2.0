@@ -41,8 +41,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Für diesen Realm wurde kein Auktionshaus gefunden." }, { status: 404, headers: { "Cache-Control": "no-store, max-age=0" } });
     }
 
-    // Use Umbral Market's dedicated "all" stream, matching the exact stream stored by the snapshot cron.
-    const factions = [faction];
+    // Umbral Market's live endpoint exposes the combined "all" view by aggregating
+    // the three faction houses. Keep this behavior: requesting faction=all directly
+    // is not supported consistently by the live endpoint.
+    const factions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
     const responses = await Promise.all(factions.map(async (houseFaction) => ({
       houseFaction,
       data: await getJson<ApiItems>(
