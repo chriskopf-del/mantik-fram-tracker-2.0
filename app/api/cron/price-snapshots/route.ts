@@ -10,7 +10,7 @@ const realms = [
   { key: "pve", ruleset: "normal" },
   { key: "pvp", ruleset: "pvp" },
 ] as const;
-const factions = ["alliance", "horde", "neutral"] as const;
+const factions = ["all", "alliance", "horde", "neutral"] as const;
 
 type HouseSet = { set: string; label: string; ruleset: string };
 type ApiItems = { fields: string[]; rows: unknown[][]; ts?: number };
