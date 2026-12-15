@@ -12,7 +12,8 @@ type Snapshot = { item_id: number; market_price: number; captured_at: string };
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const realm = params.get("realm") || "";
-  const faction = params.get("faction") || "";\n  const queryFactions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
+  const faction = params.get("faction") || "";
+  const queryFactions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
   const ids = (params.get("ids") || "")
     .split(",")
     .map(value => Number(value))
