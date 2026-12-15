@@ -24,8 +24,17 @@ export async function GET(request: Request) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-  if (!supabaseUrl || !supabaseKey) {
-    return NextResponse.json({ error: "Supabase-Umgebungsvariablen fehlen." }, { status: 500 });
+  const missingVariables = [
+    !supabaseUrl ? "NEXT_PUBLIC_SUPABASE_URL" : null,
+    !supabaseKey ? "SUPABASE_SECRET_KEY" : null,
+  ].filter((value): value is string => value !== null);
+  if (missingVariables.length) {
+    return NextResponse.json({
+      error: "Supabase-Konfiguration unvollständig.",
+      missing_variables: missingVariables,
+      deployment_environment: process.env.VERCEL_ENV || "unknown",
+      deployment_branch: process.env.VERCEL_GIT_COMMIT_REF || "unknown",
+    }, { status: 500 });
   }
 
   const baseFilters = new URLSearchParams({
