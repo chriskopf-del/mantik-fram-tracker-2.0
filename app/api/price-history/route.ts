@@ -49,6 +49,7 @@ export async function GET(request: Request) {
     realm: "eq." + realm,
     faction: "eq." + queryFaction,
     item_id: "in.(" + ids.join(",") + ")",
+    captured_at: "gte." + new Date(Date.now() - 35 * 24 * 60 * 60 * 1000).toISOString(),
     order: "captured_at.asc,item_id.asc",
   });
 
