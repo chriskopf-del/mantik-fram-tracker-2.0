@@ -15,6 +15,7 @@ type Snapshot = { at:number; price:number };
 type AlertRule = { id:string; itemId:number; itemName:string; target:number; active:boolean; fired:boolean };
 type Farm = { id:string; name:string; itemName:string; quantity:number; hours:number; costs:number; price:number };
 type Drop = { id:string; itemName:string; chance:number; quantity:number; price:number; source:string; verified:boolean };
+type FarmRun = { id:string; name:string; gold:number; minutes:number; recordedAt:number };
 
 const read = <T,>(key:string, fallback:T):T => {
   try { const raw=localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
@@ -57,6 +58,10 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [expandedSpot,setExpandedSpot]=useState("");
   const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
+  const [farmRunName,setFarmRunName]=useState("");
+  const [farmRunGold,setFarmRunGold]=useState("");
+  const [farmRunMinutes,setFarmRunMinutes]=useState("60");
+  const [farmRuns,setFarmRuns]=useState<FarmRun[]>([]);
   const [assistantMinutes,setAssistantMinutes]=useState("30");
   const [everlootData,setEverlootData]=useState<{available:boolean;dataAsOf:string|null;loadedRates:number;totalRates:number;rates:{sourceNpcId:number;itemId:number;kills:number;drops:number;rate:number;rateLow?:number;rateHigh?:number;reporters:number;tier:string;sourceName:string;sourceNameTier?:string}[];attribution?:{credit?:string;licence?:string}|null}|null>(null);
   const [assistantBudget,setAssistantBudget]=useState("1000");
@@ -119,7 +124,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     setHydratedKey(storageKey);
   },[storageKey]);
 
-  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":favorites",favorites); },[favorites,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farm-runs",farmRuns); },[farmRuns,storageKey,hydratedKey]);\n  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":favorites",favorites); },[favorites,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":alerts",alerts); },[alerts,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farms",farms); },[farms,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":drops",drops); },[drops,storageKey,hydratedKey]);
@@ -314,8 +319,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     setDrops(old=>[...old,{id:crypto.randomUUID(),itemName:dropName.trim(),chance,quantity:qty,price,source:dropSource.trim(),verified:false}]);
     setDropName("");setDropSource("");setDropPrice("");
   };
-  const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmdb","Farmspot-Datenbank"],["potential","Goldpotenzial"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const addFarmRun=()=>{const gold=Number(farmRunGold)*10000;const minutes=Number(farmRunMinutes);if(!farmRunName.trim()||!Number.isFinite(gold)||gold<=0||!Number.isFinite(minutes)||minutes<=0)return;setFarmRuns(old=>[{id:crypto.randomUUID(),name:farmRunName.trim(),gold,minutes,recordedAt:Date.now()},...old].slice(0,100));setFarmRunName("");setFarmRunGold("");setFarmRunMinutes("60");};\n  const measuredFarmRanking=farmRuns.map(run=>({...run,goldPerHour:run.gold/run.minutes*60})).sort((a,b)=>b.goldPerHour-a.goldPerHour);\n  const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmdb","Farmspot-Datenbank"],["potential","Farm Ranking"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -549,7 +554,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     </div>}
 
     {tab==="potential"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Geschätztes Goldpotenzial</h3><p>Vergleicht einzelne Mobs anhand ihrer hinterlegten Dropchancen und der aktuell geladenen Marktpreise. Itemnamen werden sprachübergreifend und ohne Satzzeichen abgeglichen.</p></div></div>
+      <div className="farmdb-intro"><div><h3><TrendingUp size={17}/> Farm Ranking · Gold pro Stunde</h3><p>Realm- und fraktionsabhängige Marktpreise. Echte eigene Farmtests und theoretische Drop-Schätzungen werden getrennt angezeigt – ohne Messwerte als garantierten Ertrag auszugeben.</p></div></div>\n      <section className="assistant-farm-comparison"><div className="assistant-farm-comparison-heading"><div><h3>Eigene Farmtests · gemessene G/Std.</h3><p>Trage den tatsächlich erzielten Nettoerlös und die Dauer eines Runs ein. Die Werte werden lokal für diesen Realm und diese Fraktion gespeichert.</p></div><small>{measuredFarmRanking.length} Messungen</small></div><div className="tool-form"><label>Farm / Route<input value={farmRunName} onChange={e=>setFarmRunName(e.target.value)} placeholder="z. B. Burning Steppes – Kräuter"/></label><label>Nettoerlös (Gold)<input type="number" min="0.01" step="0.01" value={farmRunGold} onChange={e=>setFarmRunGold(e.target.value)} placeholder="z. B. 42.5"/></label><label>Dauer (Minuten)<input type="number" min="1" step="1" value={farmRunMinutes} onChange={e=>setFarmRunMinutes(e.target.value)}/></label><button onClick={addFarmRun}><Plus size={15}/> Messung speichern</button></div>{measuredFarmRanking.length?measuredFarmRanking.map((run,index)=><article className="assistant-farm-candidate" key={run.id}><div className="assistant-farm-candidate-rank">#{index+1}</div><div className="assistant-farm-candidate-main"><strong>{run.name}</strong><span>{run.minutes} Minuten · {new Date(run.recordedAt).toLocaleDateString("de-DE")} · eigener Test</span></div><div className="assistant-farm-candidate-value"><strong>{fmt(run.goldPerHour*10000)}</strong><small>G / Std.</small></div><button onClick={()=>setFarmRuns(old=>old.filter(row=>row.id!==run.id))} aria-label="Messung löschen"><Trash2 size={15}/></button></article>):<p className="tool-note">Noch keine eigenen Farmtests. Erst nach einer Messung erscheinen hier echte persönliche Gold-pro-Stunde-Werte.</p>}</section>
       <div className="farmdb-filters farm-potential-controls">
         <label>Mobs pro Stunde<input type="number" min="1" max="2000" step="1" value={farmKillsPerHour} onChange={e=>setFarmKillsPerHour(e.target.value)} /></label>
         <span>Deine geschätzte Killrate · wird auf jeden Mob einzeln angewendet · {farmDropCoverage} von {farmDropTotal} unterschiedlichen Drop-Items mit aktuellem Marktpreis ({farmDropCoveragePercent} %)</span>
@@ -561,7 +566,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <div className="farm-potential-detail">{row.pricedDrops.map(drop=><span key={drop.item}>{drop.url?<a className="farm-potential-item-link" href={drop.url} target="_blank" rel="noreferrer" title={"Item-ID "+drop.itemId+" bei Umbral Market öffnen"}>{drop.item}</a>:drop.item}: {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}% · {fmt(drop.price)}{drop.measured?" · Everloot "+drop.tier+" ("+drop.measuredDrops+"/"+drop.measuredWindows+" Lootfenster, "+drop.reporters+" Reporter)": " · Umbral-Schätzung"}</span>)}</div>
       </article>)}</div>:<div className="tool-empty"><Pickaxe size={24}/><strong>Killrate eingeben</strong><span>Trage ein, wie viele Exemplare eines einzelnen Mobs du pro Stunde ungefähr tötest.</span></div>}
       {!farmPotential.length&&<p className="tool-note">Für die hinterlegten Drops wurden in den aktuell geladenen Marktdaten keine passenden Itempreise gefunden. Prüfe, ob die Items im gewählten Realm und der Fraktion gelistet sind.</p>}
-      <p className="tool-note">Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Für Bergbau sind noch keine konkreten Farmspots hinterlegt. Das ist ein theoretischer Brutto-Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine eingetragene Rate. Everloot-Raten sind Anteile geöffneter Lootfenster (nicht tatsächliche Kill-Zähler) und werden nur bei exaktem NPC-Namen plus Item-ID-Abgleich eingesetzt; die Hochrechnung auf deine Killrate bleibt deshalb eine Näherung. Nicht zugeordnete Werte stammen aus Umbral-Schätzungen. Nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
+      <p className="tool-note">Modellierte Mob-Farms – kein gemessener Gold-pro-Stunde-Wert. Wichtig: Die Liste enthält nur Mob-Farms, keine Kräuter- oder Erz-Nodes. Für Bergbau sind noch keine konkreten Farmspots hinterlegt. Das ist ein theoretischer Erwartungswert pro Stunde – keine echte Gold-pro-Stunde-Messung. Die 5 % Auktionshausgebühr sind bereits abgezogen. Die Rechnung nutzt Dropchance × durchschnittliche Menge × aktuellen Marktwert und deine eingetragene Rate. Everloot-Raten sind Anteile geöffneter Lootfenster (nicht tatsächliche Kill-Zähler) und werden nur bei exaktem NPC-Namen plus Item-ID-Abgleich eingesetzt; die Hochrechnung auf deine Killrate bleibt deshalb eine Näherung. Nicht zugeordnete Werte stammen aus Umbral-Schätzungen. Nicht eingepreist sind Loot-Varianz, Laufwege, Respawns, Konkurrenz, Verkaufsdauer, Auktionshausgebühren oder nicht verkaufte Ware. Die 5 % Auktionshausgebühr wird pauschal abgezogen. Die Killrate gilt jeweils für den einzelnen Mob, nicht für alle Mobs eines Gebiets zusammen.</p>
     </div>}
 
     {tab==="farms"&&<div className="tool-content">
