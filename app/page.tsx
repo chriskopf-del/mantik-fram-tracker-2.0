@@ -204,7 +204,7 @@ export default function Home() {
     }
     return result;
   }, [data, priceHistory]);
-  const displayedItems = onlyPotential ? items.filter(item=>potentialByKey.has(String(item.id))) : items;
+  const displayedItems = onlyPotential ? items.filter(item=>(potentialByKey.get(String(item.id))?.score || 0) >= 50) : items;
 
   const pageCount = Math.max(1, Math.ceil(displayedItems.length / pageSize));
   const visibleItems = displayedItems.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
@@ -308,7 +308,7 @@ export default function Home() {
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
               ))}
-              {loading && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
+              {loading && <tr><td colSpan={view === "ranking" ? 11 : 10} className="empty-state"><LoaderCircle className="spin" size={18} /> Marktdaten werden geladen…</td></tr>}
               {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state">Keine Items gefunden.</td></tr>}
             </tbody>
           </table>
