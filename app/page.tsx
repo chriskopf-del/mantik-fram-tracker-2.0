@@ -191,7 +191,7 @@ export default function Home() {
 
       <section className="stats-grid">
         <article className="stat-card"><div className="stat-icon gold"><Coins size={18} /></div><div><span>TOP ITEM MARKTWERT</span><strong>{loading ? "…" : gold(best?.marketPrice || 0)}</strong><small>{best?.name || "Höchster Marktwert"}</small></div></article>
-        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && hasReliableTrend(best) && best.change24h !== 0 ? (best.change24h > 0 ? "+" : "") + best.change24h.toLocaleString("de-DE") + "%" : "—"}</strong><small>24h beim Top-Item</small></div></article>
+        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && historicalChange(priceHistory, best, Date.now()) !== null && historicalChange(priceHistory, best, Date.now()) !== 0 ? ((historicalChange(priceHistory, best, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, best, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%" : "—"}</strong><small>24h aus unseren Supabase-Snapshots</small></div></article>
         <article className="stat-card"><div className="stat-icon purple"><Package size={18} /></div><div><span>ITEMS IM MARKT</span><strong>{loading ? "…" : (data?.items.length || 0).toLocaleString("de-DE")}</strong><small>Unterschiedliche Items</small></div></article>
         <article className="stat-card"><div className="stat-icon red"><Swords size={18} /></div><div><span>ANGEBOTE</span><strong>{loading ? "…" : listingCount.toLocaleString("de-DE")}</strong><small>Auktionen im Markt</small></div></article>
       </section>
