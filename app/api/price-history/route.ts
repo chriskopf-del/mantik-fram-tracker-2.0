@@ -24,16 +24,22 @@ export async function GET(request: Request) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-  const missingVariables = [
-    !supabaseUrl ? "NEXT_PUBLIC_SUPABASE_URL" : null,
-    !supabaseKey ? "SUPABASE_SECRET_KEY" : null,
-  ].filter((value): value is string => value !== null);
-  if (missingVariables.length) {
+  const deploymentInfo = {
+    deployment_environment: process.env.VERCEL_ENV || "unknown",
+    deployment_branch: process.env.VERCEL_GIT_COMMIT_REF || "unknown",
+  };
+  if (!supabaseUrl) {
     return NextResponse.json({
       error: "Supabase-Konfiguration unvollständig.",
-      missing_variables: missingVariables,
-      deployment_environment: process.env.VERCEL_ENV || "unknown",
-      deployment_branch: process.env.VERCEL_GIT_COMMIT_REF || "unknown",
+      missing_variables: ["NEXT_PUBLIC_SUPABASE_URL"],
+      ...deploymentInfo,
+    }, { status: 500 });
+  }
+  if (!supabaseKey) {
+    return NextResponse.json({
+      error: "Supabase-Konfiguration unvollständig.",
+      missing_variables: ["SUPABASE_SECRET_KEY"],
+      ...deploymentInfo,
     }, { status: 500 });
   }
 
