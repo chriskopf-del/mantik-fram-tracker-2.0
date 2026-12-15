@@ -65,6 +65,7 @@ export default function Home() {
   const [sort, setSort] = useState("market");
   const [view, setView] = useState<"market" | "ranking">("market");
   const [itemType, setItemType] = useState<"all" | "items" | "recipes">("all");
+  const [onlyPotential, setOnlyPotential] = useState(false);
   const [data, setData] = useState<MarketResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -171,8 +172,42 @@ export default function Home() {
     );
   }, [data, query, sort, view, itemType]);
 
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
-  const visibleItems = items.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
+  const potentialByKey = useMemo(() => {
+    const result = new Map<string, { score: number; discount: number; margin: number; volatility: number; reason: string }>();
+    const now = Date.now();
+    for (const item of data?.items || []) {
+      if (item.variantKey || item.marketPrice < 10000 || item.minPrice <= 0 || item.auctions < 3 || item.soldPerDay < 1) continue;
+      const samples = (priceHistory[item.id] || []).filter(point => point.at >= now - 7 * 86400000 && point.price > 0).sort((a,b) => a.at-b.at);
+      if (samples.length < 4 || samples[samples.length-1].at - samples[0].at < 3 * 86400000) continue;
+      const sorted = samples.map(point=>point.price).sort((a,b)=>a-b);
+      const mid = Math.floor(sorted.length/2);
+      const median = sorted.length%2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
+      if (median <= 0) continue;
+      const discount = (median-item.marketPrice)/median*100;
+      const netResale = median*0.95;
+      const margin = (netResale-item.minPrice)/item.minPrice*100;
+      const deviations = sorted.map(price=>Math.abs(price-median)).sort((a,b)=>a-b);
+      const dm = Math.floor(deviations.length/2);
+      const volatility = (deviations.length%2 ? deviations[dm] : (deviations[dm-1]+deviations[dm])/2)/median*100;
+      const recent = samples.filter(point=>point.at>=now-86400000);
+      const prior = samples.filter(point=>point.at<now-86400000);
+      const recentSorted = recent.map(point=>point.price).sort((a,b)=>a-b);
+      const priorSorted = prior.map(point=>point.price).sort((a,b)=>a-b);
+      const recentMedian = recentSorted.length ? recentSorted[Math.floor(recentSorted.length/2)] : item.marketPrice;
+      const priorMedian = priorSorted.length ? priorSorted[Math.floor(priorSorted.length/2)] : median;
+      const recentChange = priorSorted.length && priorMedian>0 ? (recentMedian-priorMedian)/priorMedian*100 : 0;
+      if (discount < 15 || margin < 15 || volatility > 35 || recentChange < -25) continue;
+      const liquidity = Math.min(100,Math.round(Math.log10(1+item.soldPerDay)*35+Math.min(item.auctions,30)*1.5));
+      const risk = Math.min(100,Math.round(volatility*1.5+Math.max(0,-recentChange)*1.2));
+      const score = Math.max(0,Math.round(margin*0.55+discount*0.25+liquidity*0.2-risk*0.25));
+      result.set(String(item.id),{score,discount,margin,volatility,reason:score>=75?"Sehr interessant":score>=50?"Interessant":"Beobachten"});
+    }
+    return result;
+  }, [data, priceHistory]);
+  const displayedItems = onlyPotential ? items.filter(item=>potentialByKey.has(String(item.id))) : items;
+
+  const pageCount = Math.max(1, Math.ceil(displayedItems.length / pageSize));
+  const visibleItems = displayedItems.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
@@ -247,6 +282,7 @@ export default function Home() {
         <div className="toolbar">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Items suchen..." /></label>
           
+          <button type="button" className={onlyPotential ? "active potential-filter" : "potential-filter"} aria-pressed={onlyPotential} onClick={() => { setOnlyPotential(value => !value); setTablePage(0); }}>✦ Nur interessante Items</button>
           <div className="sort-tabs" role="group" aria-label="Sortierung">
             <span className="sort-label"><ArrowUpDown size={14} /> SORTIEREN:</span>
             <button type="button" aria-pressed={sort === "market"} className={sort === "market" ? "active" : ""} onClick={() => setSort("market")}>Marktwert</button>
@@ -257,12 +293,12 @@ export default function Home() {
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 3D</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
+            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>POTENZIAL</th><th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 3D</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
               {visibleItems.map((item, visibleIndex) => (
                 <tr key={item.id + "|" + (item.variantKey || "")}>
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{tablePage * pageSize + visibleIndex + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
-                  <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
+                  <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="potential-cell">{potentialByKey.has(String(item.id)) ? <><strong className={potentialByKey.get(String(item.id))!.score>=75?"potential-high":potentialByKey.get(String(item.id))!.score>=50?"potential-mid":"potential-low"}>{potentialByKey.get(String(item.id))!.score}/100</strong><small>{potentialByKey.get(String(item.id))!.reason}</small></> : <span title="Mindestens vier Preispunkte über drei Tage und ausreichende Liquidität erforderlich">—</span>}</td><td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 3, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 7, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 7, Date.now())}</span>}</td>
@@ -278,13 +314,13 @@ export default function Home() {
           </table>
         </div>
         <div className="table-pagination">
-          <span>{items.length.toLocaleString("de-DE")} Items · Seite {tablePage + 1} von {pageCount} · jeweils {pageSize} Einträge</span>
+          <span>{displayedItems.length.toLocaleString("de-DE")} Items · Seite {tablePage + 1} von {pageCount} · jeweils {pageSize} Einträge</span>
           <div>
             <button type="button" onClick={() => setTablePage(value => Math.max(0, value - 1))} disabled={tablePage === 0}>Zurück</button>
             <button type="button" onClick={() => setTablePage(value => Math.min(pageCount - 1, value + 1))} disabled={tablePage >= pageCount - 1}>Weiter</button>
           </div>
         </div>
-        <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
+        <div className="table-footer"><span>{displayedItems.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
       </section>}
 
       <footer><span>MANTIK’S LIVE TRACKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
