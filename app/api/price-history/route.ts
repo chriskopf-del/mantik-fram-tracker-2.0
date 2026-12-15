@@ -19,8 +19,8 @@ export async function GET(request: Request) {
     .map(value => Number(value))
     .filter(value => Number.isInteger(value) && value > 0);
 
-  if (!realms.includes(realm) || !factions.includes(faction) || !ids.length || ids.length > 1000) {
-    return NextResponse.json({ error: "Ungültige Parameter. Erlaubt sind bis zu 1.000 Item-IDs." }, { status: 400 });
+  if (!realms.includes(realm) || !factions.includes(faction) || !ids.length || ids.length > 300) {
+    return NextResponse.json({ error: "Ungültige Parameter. Erlaubt sind bis zu 300 Item-IDs." }, { status: 400 });
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -83,7 +83,14 @@ export async function GET(request: Request) {
       const previous = combined.get(key);
       if (!previous || Number(snapshot.market_price) < Number(previous.market_price)) combined.set(key, snapshot);
     }
-    const sampled = Array.from(combined.values()).sort((x, y) => x.item_id - y.item_id || x.captured_at.localeCompare(y.captured_at));
+    // Keep at most one observation per item and four-hour window. The UI
+    // needs 24h/3d/7d/30d reference points, not every hourly duplicate.
+    const buckets = new Map<string, Snapshot>();
+    for (const snapshot of combined.values()) {
+      const bucket = Math.floor(new Date(snapshot.captured_at).getTime() / (4 * 60 * 60 * 1000));
+      buckets.set(String(snapshot.item_id) + "|" + bucket, snapshot);
+    }
+    const sampled = Array.from(buckets.values()).sort((x, y) => x.item_id - y.item_id || x.captured_at.localeCompare(y.captured_at));
 
     return NextResponse.json({
       realm,
