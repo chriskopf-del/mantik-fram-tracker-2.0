@@ -21,8 +21,15 @@ const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.
 const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
   const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
-  const candidates = (history[itemId] || []).filter(point => Math.abs(point.at - target) <= tolerance);
-  return candidates.length ? candidates.reduce((best, point) => Math.abs(point.at-target) < Math.abs(best.at-target) ? point : best).price : null;
+  const candidates = (history[itemId] || [])
+    .filter(point => point.price > 0 && Number.isFinite(point.price) && Math.abs(point.at - target) <= tolerance)
+    .sort((a, b) => Math.abs(a.at - target) - Math.abs(b.at - target))
+    .slice(0, 3)
+    .map(point => point.price)
+    .sort((a, b) => a - b);
+  if (!candidates.length) return null;
+  const middle = Math.floor(candidates.length / 2);
+  return candidates.length % 2 ? candidates[middle] : (candidates[middle - 1] + candidates[middle]) / 2;
 };
 const historicalChange = (history: PriceHistory, item: MarketItem, now: number) => {
   const previous = historicalPrice(history, item.id, 1, now);
