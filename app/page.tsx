@@ -160,6 +160,7 @@ export default function Home() {
 
   const pageCount = Math.max(1, Math.ceil(displayedItems.length / pageSize));
   const visibleItems = displayedItems.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
+  const visibleHistoryIds = visibleItems.filter(item => !item.variantKey).map(item => item.id).join(",");
 
   useEffect(() => {
     let active = true;
@@ -178,9 +179,9 @@ export default function Home() {
       const next: PriceHistory = {};
       // Always include the currently visible table rows, then fill the remaining
       // slots with high-turnover items. This keeps the displayed 24h history useful.
-      const visibleBase = visibleItems.filter(item => !item.variantKey);
+      const visibleBaseIds = visibleHistoryIds ? visibleHistoryIds.split(",").map(Number) : [];
       const topTurnover = [...data.items].filter(item => !item.variantKey).sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 200);
-      const ids = Array.from(new Set([...visibleBase, ...topTurnover].map(item => item.id))).slice(0, 300);
+      const ids = Array.from(new Set([...visibleBaseIds, ...topTurnover.map(item => item.id)])).slice(0, 300);
       try {
         if (ids.length) {
           const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
@@ -211,7 +212,7 @@ export default function Home() {
     };
     void loadHistory();
     return () => { active = false; };
-  }, [data, market, faction, visibleItems]);
+  }, [data, market, faction, visibleHistoryIds]);
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
