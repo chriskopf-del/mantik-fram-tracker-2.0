@@ -54,9 +54,10 @@ export async function GET(request: Request) {
     for (const result of marketResults) {
       const capturedAt = new Date().toISOString();
       const rows = result.items
-        .filter(item => Number.isFinite(item.id) && !item.variantKey && item.marketPrice > 0)
+        .filter(item => Number.isFinite(item.id) && item.marketPrice > 0)
         .map(item => ({
           item_id: item.id,
+          variant_key: item.variantKey || "",
           item_name: item.name,
           realm: result.realm,
           faction: result.faction,
