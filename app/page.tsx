@@ -12,16 +12,17 @@ type MarketItem = {
 };
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
 type PriceSnapshot = { at: number; price: number };
-type PriceHistory = Record<number, PriceSnapshot[]>;
+type PriceHistory = Record<string, PriceSnapshot[]>;
+const itemHistoryKey = (item: MarketItem) => String(item.id) + "|" + (item.variantKey || "");
 
 const gold = (copper: number) => copper > 0
   ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
   : "—";
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) < 500;
-const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
+const historicalPrice = (history: PriceHistory, key: string, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
   const tolerance = (days === 1 ? 8 : days === 3 ? 12 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
-  const candidates = (history[itemId] || [])
+  const candidates = (history[key] || [])
     .filter(point => point.price > 0 && Number.isFinite(point.price) && Math.abs(point.at - target) <= tolerance)
     .sort((a, b) => Math.abs(a.at - target) - Math.abs(b.at - target))
     .slice(0, 3)
@@ -32,18 +33,18 @@ const historicalPrice = (history: PriceHistory, itemId: number, days: number, no
   return candidates.length % 2 ? candidates[middle] : (candidates[middle - 1] + candidates[middle]) / 2;
 };
 const historicalChange = (history: PriceHistory, item: MarketItem, now: number) => {
-  const previous = historicalPrice(history, item.id, 1, now);
+  const previous = historicalPrice(history, itemHistoryKey(item), 1, now);
   if (previous === null || previous <= 0 || item.marketPrice <= 0) return null;
   return ((item.marketPrice - previous) / previous) * 100;
 };
 const historicalPriceForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
-  item.variantKey ? null : historicalPrice(history, item.id, days, now);
+  historicalPrice(history, itemHistoryKey(item), days, now);
 const historicalChangeForItem = (history: PriceHistory, item: MarketItem, now: number) =>
-  item.variantKey ? null : historicalChange(history, item, now);
+  historicalChange(history, item, now);
 const historicalStatusForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
-  item.variantKey ? "—" : historicalStatus(history, item.id, days, now);
-const historicalStatus = (history: PriceHistory, itemId: number, days: number, now: number) => {
-  const points = history[itemId] || [];
+  historicalStatus(history, itemHistoryKey(item), days, now);
+const historicalStatus = (history: PriceHistory, key: string, days: number, now: number) => {
+  const points = history[key] || [];
   if (!points.length) return "Noch keine Daten";
   const target = now - days * 24 * 60 * 60 * 1000;
   const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
@@ -129,7 +130,7 @@ export default function Home() {
     const now = Date.now();
     for (const item of data?.items || []) {
       if (item.variantKey || item.marketPrice <= 0 || item.minPrice <= 0 || item.auctions < 1 || item.soldPerDay < 1) continue;
-      const samples = (priceHistory[item.id] || []).filter(point => point.at >= now - 7 * 86400000 && point.price > 0).sort((a,b) => a.at-b.at);
+      const samples = (priceHistory[itemHistoryKey(item)] || []).filter(point => point.at >= now - 7 * 86400000 && point.price > 0).sort((a,b) => a.at-b.at);
       // A three-day baseline is not yet available for every tracked item.
       // Use at least 4 observations spanning 24h for a provisional score.
       if (samples.length < 4 || samples[samples.length-1].at - samples[0].at < 24 * 60 * 60 * 1000) continue;
@@ -160,7 +161,7 @@ export default function Home() {
 
   const pageCount = Math.max(1, Math.ceil(displayedItems.length / pageSize));
   const visibleItems = displayedItems.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
-  const visibleHistoryIds = visibleItems.filter(item => !item.variantKey).map(item => item.id).join(",");
+  const visibleHistoryIds = visibleItems.map(item => item.id).join(",");
 
   useEffect(() => {
     let active = true;
@@ -180,19 +181,20 @@ export default function Home() {
       // Always include the currently visible table rows, then fill the remaining
       // slots with high-turnover items. This keeps the displayed 24h history useful.
       const visibleBaseIds = visibleHistoryIds ? visibleHistoryIds.split(",").map(Number) : [];
-      const topTurnover = [...data.items].filter(item => !item.variantKey).sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 200);
+      const topTurnover = [...data.items].sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 200);
       const ids = Array.from(new Set([...visibleBaseIds, ...topTurnover.map(item => item.id)])).slice(0, 300);
       try {
         if (ids.length) {
           const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
-          const payload = await response.json() as { snapshots?: { item_id: number; market_price: number; captured_at: string }[]; error?: string; detail?: string };
+          const payload = await response.json() as { snapshots?: { item_id: number; variant_key?: string; market_price: number; captured_at: string }[]; error?: string; detail?: string };
           if (!response.ok) throw new Error(payload.detail || payload.error || "Preishistorie konnte nicht geladen werden.");
           for (const row of payload.snapshots || []) {
             const itemId = Number(row.item_id);
             const at = new Date(row.captured_at).getTime();
             const price = Number(row.market_price);
             if (!Number.isFinite(itemId) || !Number.isFinite(at) || !Number.isFinite(price) || price <= 0) continue;
-            (next[itemId] ||= []).push({ at, price });
+            const key = String(itemId) + "|" + (row.variant_key || "");
+            (next[key] ||= []).push({ at, price });
           }
         }
         const count = Object.values(next).reduce((sum, points) => sum + points.length, 0);
