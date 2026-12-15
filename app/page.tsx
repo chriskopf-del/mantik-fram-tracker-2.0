@@ -24,6 +24,11 @@ const historicalPrice = (history: PriceHistory, itemId: number, days: number, no
   const candidates = (history[itemId] || []).filter(point => Math.abs(point.at - target) <= tolerance);
   return candidates.length ? candidates.reduce((best, point) => Math.abs(point.at-target) < Math.abs(best.at-target) ? point : best).price : null;
 };
+const historicalChange = (history: PriceHistory, item: MarketItem, now: number) => {
+  const previous = historicalPrice(history, item.id, 1, now);
+  if (previous === null || previous <= 0 || item.marketPrice <= 0) return null;
+  return ((item.marketPrice - previous) / previous) * 100;
+};
 const historicalStatus = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const points = history[itemId] || [];
   if (!points.length) return "Noch keine Daten";
@@ -221,7 +226,7 @@ export default function Home() {
                   <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 1, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 7, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 30, Date.now())}</span>}</td>
-                  <td className={!hasReliableTrend(item) || !item.change24h ? "muted" : item.change24h > 0 ? "trend-up" : "trend-down"}>{hasReliableTrend(item) && item.change24h ? (item.change24h > 0 ? "+" : "") + item.change24h.toLocaleString("de-DE") + "%" : "—"}</td>
+                  <td className={historicalChange(priceHistory, item, Date.now()) === null || historicalChange(priceHistory, item, Date.now()) === 0 ? "muted" : (historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "trend-up" : "trend-down"}>{historicalChange(priceHistory, item, Date.now()) === null ? "—" : ((historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, item, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
