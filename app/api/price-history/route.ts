@@ -98,7 +98,7 @@ export async function GET(request: Request) {
       requested_items: ids.length,
       returned_snapshots: sampled.length,
       snapshots: sampled,
-    });
+    }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
     return NextResponse.json({ error: "Preishistorie konnte nicht geladen werden.", detail }, { status: 502 });
