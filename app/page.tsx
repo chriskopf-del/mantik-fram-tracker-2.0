@@ -20,7 +20,7 @@ const gold = (copper: number) => copper > 0
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) < 500;
 const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  const tolerance = (days === 1 ? 8 : days === 3 ? 12 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
   const candidates = (history[itemId] || [])
     .filter(point => point.price > 0 && Number.isFinite(point.price) && Math.abs(point.at - target) <= tolerance)
     .sort((a, b) => Math.abs(a.at - target) - Math.abs(b.at - target))
@@ -243,7 +243,7 @@ export default function Home() {
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
+            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 3D</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
@@ -251,7 +251,7 @@ export default function Home() {
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
                   <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 1, Date.now())}</span>}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 7, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 3, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 7, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 30, Date.now())}</span>}</td>
                   <td className={historicalChange(priceHistory, item, Date.now()) === null || historicalChange(priceHistory, item, Date.now()) === 0 ? "muted" : (historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "trend-up" : "trend-down"}>{historicalChange(priceHistory, item, Date.now()) === null ? "—" : ((historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, item, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
