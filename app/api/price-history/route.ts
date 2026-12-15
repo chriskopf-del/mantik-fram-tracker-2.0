@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     .map(value => Number(value))
     .filter(value => Number.isInteger(value) && value > 0);
 
-  if (!realms.includes(realm) || !factions.includes(faction) || !ids.length || ids.length > 250) {
+  if (!realms.includes(realm) || !factions.includes(faction) || !ids.length || ids.length > 1000) {
     return NextResponse.json({ error: "Ungültige Parameter. Erlaubt sind bis zu 250 Item-IDs." }, { status: 400 });
   }
 
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     item_id: `in.(${ids.join(",")})`,
     order: "captured_at.asc",
   });
-  // Supabase already contains a dedicated "all" snapshot stream. Query the
-  // exact selected faction so historical values match the displayed market.
+  // Read only the selected faction. "all" is stored as its own snapshot stream.
+  filters.set("faction", `eq.${faction}`);
 
   try {
     const snapshots: Snapshot[] = [];
