@@ -131,7 +131,7 @@ export async function GET(request: Request) {
       items,
       credit: "Data by Umbral Market",
       home: "https://umbralmarket.com/forever"
-    }, { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } });
+    }, { headers: { "Cache-Control": forceRefresh ? "no-store, max-age=0" : "public, s-maxage=120, stale-while-revalidate=300" } });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
     return NextResponse.json(
