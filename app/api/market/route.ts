@@ -79,16 +79,17 @@ export async function GET(request: Request) {
         // Never merge these into one price: they are different auction products.
         const bkey = indexes.bkey === undefined ? "" : String(row[indexes.bkey] || "");
         const suffix = indexes.sfx === undefined ? "" : String(row[indexes.sfx] || "");
-        const variantKey = bkey + "|" + suffix;
-        const mapKey = id + "|" + variantKey;
+        const hasVariant = Boolean(bkey || suffix);
+        const variantKey = hasVariant ? bkey + "|" + suffix : undefined;
+        const mapKey = hasVariant ? id + "|" + variantKey : String(id);
         const baseName = String(row[indexes.name] || "Unbekanntes Item");
         const displayName = suffix && !baseName.endsWith(suffix) ? baseName + " " + suffix : baseName;
         const minPrice = Number(row[indexes.minp] || 0);
         const marketPrice = Number(row[indexes.mkt] || 0);
         const item = {
           id,
-          variantKey,
-          suffix,
+          ...(variantKey ? { variantKey } : {}),
+          ...(suffix ? { suffix } : {}),
           name: displayName,
           nameEn: englishNames.get(id) || "",
           quality: Number(row[indexes.q] || 0),
