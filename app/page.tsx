@@ -94,7 +94,7 @@ export default function Home() {
       const next: PriceHistory = {};
       // Load history only for the 300 highest-value base items. Fetching every
       // market item (40k+) caused dozens of large Supabase requests on each visit.
-      const ids = Array.from(new Set(data.items.filter(item => !item.variantKey).slice(0, 300).map(item => item.id)));
+      const ids = Array.from(new Set([...data.items].filter(item => !item.variantKey).sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 300).map(item => item.id)));
       try {
         if (ids.length) {
           const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
@@ -178,7 +178,9 @@ export default function Home() {
     for (const item of data?.items || []) {
       if (item.variantKey || item.marketPrice < 10000 || item.minPrice <= 0 || item.auctions < 3 || item.soldPerDay < 1) continue;
       const samples = (priceHistory[item.id] || []).filter(point => point.at >= now - 7 * 86400000 && point.price > 0).sort((a,b) => a.at-b.at);
-      if (samples.length < 4 || samples[samples.length-1].at - samples[0].at < 3 * 86400000) continue;
+      // A three-day baseline is not yet available for every tracked item.
+      // Use at least 4 observations spanning 24h for a provisional score.
+      if (samples.length < 4 || samples[samples.length-1].at - samples[0].at < 24 * 60 * 60 * 1000) continue;
       const sorted = samples.map(point=>point.price).sort((a,b)=>a-b);
       const mid = Math.floor(sorted.length/2);
       const median = sorted.length%2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
@@ -189,18 +191,16 @@ export default function Home() {
       const deviations = sorted.map(price=>Math.abs(price-median)).sort((a,b)=>a-b);
       const dm = Math.floor(deviations.length/2);
       const volatility = (deviations.length%2 ? deviations[dm] : (deviations[dm-1]+deviations[dm])/2)/median*100;
-      const recent = samples.filter(point=>point.at>=now-86400000);
-      const prior = samples.filter(point=>point.at<now-86400000);
-      const recentSorted = recent.map(point=>point.price).sort((a,b)=>a-b);
-      const priorSorted = prior.map(point=>point.price).sort((a,b)=>a-b);
-      const recentMedian = recentSorted.length ? recentSorted[Math.floor(recentSorted.length/2)] : item.marketPrice;
-      const priorMedian = priorSorted.length ? priorSorted[Math.floor(priorSorted.length/2)] : median;
-      const recentChange = priorSorted.length && priorMedian>0 ? (recentMedian-priorMedian)/priorMedian*100 : 0;
-      if (discount < 15 || margin < 15 || volatility > 35 || recentChange < -25) continue;
+      const firstHalf = samples.filter(point=>point.at <= samples[0].at + (samples[samples.length-1].at-samples[0].at)/2).map(point=>point.price).sort((a,b)=>a-b);
+      const secondHalf = samples.filter(point=>point.at > samples[0].at + (samples[samples.length-1].at-samples[0].at)/2).map(point=>point.price).sort((a,b)=>a-b);
+      const firstMedian = firstHalf.length ? firstHalf[Math.floor(firstHalf.length/2)] : median;
+      const secondMedian = secondHalf.length ? secondHalf[Math.floor(secondHalf.length/2)] : item.marketPrice;
+      const recentChange = firstMedian>0 ? (secondMedian-firstMedian)/firstMedian*100 : 0;
+      if (discount < 8 || margin < 8 || volatility > 45 || recentChange < -25) continue;
       const liquidity = Math.min(100,Math.round(Math.log10(1+item.soldPerDay)*35+Math.min(item.auctions,30)*1.5));
       const risk = Math.min(100,Math.round(volatility*1.5+Math.max(0,-recentChange)*1.2));
       const score = Math.max(0,Math.round(margin*0.55+discount*0.25+liquidity*0.2-risk*0.25));
-      result.set(String(item.id),{score,discount,margin,volatility,reason:score>=75?"Sehr interessant":score>=50?"Interessant":"Beobachten"});
+      result.set(String(item.id),{score,discount,margin,volatility,reason:score>=75?"Sehr interessant · vorläufig":score>=50?"Interessant · vorläufig":"Beobachten · vorläufig"});
     }
     return result;
   }, [data, priceHistory]);
@@ -298,7 +298,7 @@ export default function Home() {
               {visibleItems.map((item, visibleIndex) => (
                 <tr key={item.id + "|" + (item.variantKey || "")}>
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{tablePage * pageSize + visibleIndex + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
-                  <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="potential-cell">{potentialByKey.has(String(item.id)) ? <><strong className={potentialByKey.get(String(item.id))!.score>=75?"potential-high":potentialByKey.get(String(item.id))!.score>=50?"potential-mid":"potential-low"}>{potentialByKey.get(String(item.id))!.score}/100</strong><small>{potentialByKey.get(String(item.id))!.reason}</small></> : <span title="Mindestens vier Preispunkte über drei Tage und ausreichende Liquidität erforderlich">—</span>}</td><td className="price-cell">{gold(item.minPrice)}</td></>
+                  <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="potential-cell">{potentialByKey.has(String(item.id)) ? <><strong className={potentialByKey.get(String(item.id))!.score>=75?"potential-high":potentialByKey.get(String(item.id))!.score>=50?"potential-mid":"potential-low"}>{potentialByKey.get(String(item.id))!.score}/100</strong><small>{potentialByKey.get(String(item.id))!.reason}</small></> : <span title="Noch nicht genügend Preispunkte für eine belastbare Bewertung">Historie fehlt</span>}</td><td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 3, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 7, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 7, Date.now())}</span>}</td>
