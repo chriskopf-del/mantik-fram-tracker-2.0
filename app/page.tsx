@@ -202,7 +202,7 @@ export default function Home() {
       if (discount < 8 || margin < 8 || volatility > 45 || recentChange < -25) continue;
       const liquidity = Math.min(100,Math.round(Math.log10(1+item.soldPerDay)*35+Math.min(item.auctions,30)*1.5));
       const risk = Math.min(100,Math.round(volatility*1.5+Math.max(0,-recentChange)*1.2));
-      const score = Math.max(0,Math.round(margin*0.55+discount*0.25+liquidity*0.2-risk*0.25));
+      const score = Math.min(100,Math.max(0,Math.round(margin*0.55+discount*0.25+liquidity*0.2-risk*0.25)));
       result.set(String(item.id),{score,discount,margin,volatility,reason:score>=75?"Sehr interessant · vorläufig":score>=50?"Interessant · vorläufig":"Beobachten · vorläufig"});
     }
     return result;
