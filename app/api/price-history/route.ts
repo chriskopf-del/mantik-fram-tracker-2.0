@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     item_id: `in.(${ids.join(",")})`,
     order: "captured_at.asc",
   });
-  // The combined "all" market is built from the three individual auction houses.
-  filters.set("faction", faction === "all" ? "in.(alliance,horde,neutral)" : `eq.${faction}`);
+  // Supabase already contains a dedicated "all" snapshot stream. Query the
+  // exact selected faction so historical values match the displayed market.
 
   try {
     const snapshots: Snapshot[] = [];
@@ -59,36 +59,14 @@ export async function GET(request: Request) {
       if (page.length < 1000) break;
     }
 
-    // Combine faction prices at each item/time using the median, matching the
-    // combined market's aim of avoiding a single faction's outlier.
-    const groups = new Map<string, Snapshot[]>();
-    for (const snapshot of snapshots) {
-      const timestamp = new Date(snapshot.captured_at).getTime();
-      if (!Number.isFinite(timestamp) || !(snapshot.market_price > 0)) continue;
-      const key = `${snapshot.item_id}:${snapshot.captured_at.slice(0, 16)}`;
-      const group = groups.get(key) || [];
-      group.push(snapshot);
-      groups.set(key, group);
-    }
-
-    const combined: Snapshot[] = [];
-    Array.from(groups.values()).forEach(group => {
-      const prices = group
-        .map(row => Number(row.market_price))
-        .filter(price => Number.isFinite(price) && price > 0)
-        .sort((a, b) => a - b);
-      if (!prices.length) return;
-      const middle = Math.floor(prices.length / 2);
-      const market_price = prices.length % 2
-        ? prices[middle]
-        : (prices[middle - 1] + prices[middle]) / 2;
-      combined.push({ ...group[0], market_price });
-    });
+    // Keep the selected faction's own market history. In particular, "all"
+    // is a separately stored stream and must not be reconstructed from factions.
+    const sampled = snapshots
+      .filter(snapshot => Number.isFinite(new Date(snapshot.captured_at).getTime()) && Number(snapshot.market_price) > 0)
+      .sort((a, b) => a.item_id - b.item_id || a.captured_at.localeCompare(b.captured_at));
 
     return NextResponse.json({
-      snapshots: combined.sort((a, b) =>
-        a.item_id - b.item_id || a.captured_at.localeCompare(b.captured_at)
-      ),
+      snapshots: sampled,
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
