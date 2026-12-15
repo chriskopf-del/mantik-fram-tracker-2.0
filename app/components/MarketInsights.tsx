@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
 import FarmRouteMap from "./FarmRouteMap";
+import FarmLoopPanel from "./FarmLoopPanel";
 import recipeData from "../data/recipes.json";
 
 type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:string; materials:{id:number;name:string;quantity:number}[]; source:string };
@@ -325,7 +326,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const addFarmRun=()=>{const gold=Number(farmRunGold)*10000;const minutes=Number(farmRunMinutes);if(!farmRunName.trim()||!Number.isFinite(gold)||gold<=0||!Number.isFinite(minutes)||minutes<=0)return;setFarmRuns(old=>[{id:crypto.randomUUID(),name:farmRunName.trim(),gold,minutes,recordedAt:Date.now()},...old].slice(0,100));setFarmRunName("");setFarmRunGold("");setFarmRunMinutes("60");};
   const measuredFarmRanking=farmRuns.map(run=>({...run,goldPerHour:run.gold/run.minutes*60})).sort((a,b)=>b.goldPerHour-a.goldPerHour);
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmdb","Farmspot-Datenbank"],["potential","Farm Ranking"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmloop","Farm Loop"],["farmdb","Farmspot-Datenbank"],["potential","Farm Ranking"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -528,6 +529,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       </div>
       <p className="tool-note">Marktpreise beziehen sich auf den aktuell gewählten Realm und die Fraktion. Dropchancen sind Umbral-Schätzungen. Ein fehlender Preis bedeutet, dass kein passendes Item in den geladenen Marktdaten gefunden wurde. Die Routenmarker sitzen in der Mitte der jeweiligen Gebietsfläche auf der Weltkarte, nicht an verifizierten Mob-Spawns. Die Linie zeigt die Reihenfolge der Gebiete, keine exakte Laufroute.</p>
     </div>}
+
+    {tab==="farmloop"&&<div className="tool-content"><FarmLoopPanel items={items}/></div>}
 
     {tab==="farmdb"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><MapPin size={17}/> Farmspot-Datenbank · WoW Forever</h3><p>{farmSpots.length} konkrete Farmspots mit Mob-Leveln und Dropchancen. Werte stammen aus der aktuellen Umbral-Auswertung und sind Schätzungen, keine garantierten Loot-Raten.</p></div><a href="https://umbralmarket.com/forever/gold/farming-spots" target="_blank" rel="noreferrer">Vollständige Gebietsliste ↗</a></div>
