@@ -12,7 +12,7 @@ type Snapshot = { item_id: number; market_price: number; captured_at: string };
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const realm = params.get("realm") || "";
-  const faction = params.get("faction") || "";
+  const faction = params.get("faction") || "";\n  const queryFactions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
   const ids = (params.get("ids") || "")
     .split(",")
     .map(value => Number(value))
@@ -43,44 +43,45 @@ export async function GET(request: Request) {
     }, { status: 500 });
   }
 
-  const baseFilters = new URLSearchParams({
+  const baseFilters = (queryFaction: string) => new URLSearchParams({
     select: "item_id,market_price,captured_at",
-    realm: `eq.${realm}`,
-    faction: `eq.${faction}`,
-    item_id: `in.(${ids.join(",")})`,
+    realm: "eq." + realm,
+    faction: "eq." + queryFaction,
+    item_id: "in.(" + ids.join(",") + ")",
     order: "captured_at.asc,item_id.asc",
   });
 
   try {
     const snapshots: Snapshot[] = [];
-    // Use explicit PostgREST limit/offset pagination. A stable two-column
-    // order prevents rows sharing the hourly timestamp from being skipped.
-    for (let offset = 0; ; offset += 1000) {
-      const filters = new URLSearchParams(baseFilters);
-      filters.set("limit", "1000");
-      filters.set("offset", String(offset));
-      const response = await fetch(`${supabaseUrl}/rest/v1/price_snapshots?${filters.toString()}`, {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
-          Accept: "application/json",
-        },
-        cache: "no-store",
-      });
-      if (!response.ok) {
-        const detail = await response.text();
-        return NextResponse.json({ error: "Preishistorie konnte nicht geladen werden.", detail: detail.slice(0, 500) }, { status: 502 });
+    for (const queryFaction of queryFactions) {
+      const filtersBase = baseFilters(queryFaction);
+      for (let offset = 0; ; offset += 1000) {
+        const filters = new URLSearchParams(filtersBase);
+        filters.set("limit", "1000");
+        filters.set("offset", String(offset));
+        const response = await fetch(supabaseUrl + "/rest/v1/price_snapshots?" + filters.toString(), {
+          headers: { apikey: supabaseKey, Authorization: "Bearer " + supabaseKey, Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          const detail = await response.text();
+          return NextResponse.json({ error: "Preishistorie konnte nicht geladen werden.", detail: detail.slice(0, 500) }, { status: 502 });
+        }
+        const page = await response.json() as Snapshot[];
+        snapshots.push(...page);
+        if (page.length < 1000) break;
       }
-      const page = await response.json() as Snapshot[];
-      snapshots.push(...page);
-      if (page.length < 1000) break;
     }
 
-    // Keep the selected faction's own market history. In particular, "all"
-    // is a separately stored stream and must not be reconstructed from factions.
-    const sampled = snapshots
-      .filter(snapshot => Number.isFinite(new Date(snapshot.captured_at).getTime()) && Number(snapshot.market_price) > 0)
-      .sort((a, b) => a.item_id - b.item_id || a.captured_at.localeCompare(b.captured_at));
+    const valid = snapshots.filter(snapshot => Number.isFinite(new Date(snapshot.captured_at).getTime()) && Number(snapshot.market_price) > 0);
+    // Reconstruct "all" from the three faction snapshots at each exact capture time.
+    const combined = new Map<string, Snapshot>();
+    for (const snapshot of valid) {
+      const key = String(snapshot.item_id) + "|" + snapshot.captured_at;
+      const previous = combined.get(key);
+      if (!previous || Number(snapshot.market_price) < Number(previous.market_price)) combined.set(key, snapshot);
+    }
+    const sampled = Array.from(combined.values()).sort((x, y) => x.item_id - y.item_id || x.captured_at.localeCompare(y.captured_at));
 
     return NextResponse.json({
       realm,
