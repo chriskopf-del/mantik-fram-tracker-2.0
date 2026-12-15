@@ -77,58 +77,7 @@ export default function Home() {
   const [historySnapshotCount, setHistorySnapshotCount] = useState(0);
   const forceRefreshRef = useRef(false);
 
-  useEffect(() => {
-    let active = true;
-    const loadHistory = async () => {
-      if (!market || !faction) {
-        setPriceHistory({}); setHistoryLoading(false); setHistoryError(""); setHistorySnapshotCount(0);
-        return;
-      }
-      if (!data?.items?.length) {
-        setPriceHistory({});
-        return;
-      }
-      setHistoryLoading(true);
-      setHistoryError("");
-      setHistorySnapshotCount(0);
-      const next: PriceHistory = {};
-      // Load history only for the 300 highest-value base items. Fetching every
-      // market item (40k+) caused dozens of large Supabase requests on each visit.
-      const baseItems = data.items.filter(item => !item.variantKey);
-      const topTurnover = [...baseItems].sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 150);
-      const topMarket = baseItems.slice(0, 150);
-      const ids = Array.from(new Set([...topMarket, ...topTurnover].map(item => item.id))).slice(0, 300);
-      try {
-        if (ids.length) {
-          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
-          const payload = await response.json() as { snapshots?: { item_id: number; market_price: number; captured_at: string }[]; error?: string; detail?: string };
-          if (!response.ok) throw new Error(payload.detail || payload.error || "Preishistorie konnte nicht geladen werden.");
-          for (const row of payload.snapshots || []) {
-            const itemId = Number(row.item_id);
-            const at = new Date(row.captured_at).getTime();
-            const price = Number(row.market_price);
-            if (!Number.isFinite(itemId) || !Number.isFinite(at) || !Number.isFinite(price) || price <= 0) continue;
-            (next[itemId] ||= []).push({ at, price });
-          }
-        }
-        const count = Object.values(next).reduce((sum, points) => sum + points.length, 0);
-        if (active) {
-          setPriceHistory(next);
-          setHistorySnapshotCount(count);
-          if (count === 0) setHistoryError("Supabase hat für diese Markt-Auswahl keine passenden Snapshots zurückgegeben.");
-        }
-      } catch (err) {
-        if (active) {
-          setPriceHistory({});
-          setHistoryError(err instanceof Error ? err.message : "Historische Preise konnten nicht geladen werden.");
-        }
-      } finally {
-        if (active) setHistoryLoading(false);
-      }
-    };
-    void loadHistory();
-    return () => { active = false; };
-  }, [data, market, faction]);
+
 
   useEffect(() => {
     let active = true;
@@ -211,6 +160,58 @@ export default function Home() {
 
   const pageCount = Math.max(1, Math.ceil(displayedItems.length / pageSize));
   const visibleItems = displayedItems.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
+
+  useEffect(() => {
+    let active = true;
+    const loadHistory = async () => {
+      if (!market || !faction) {
+        setPriceHistory({}); setHistoryLoading(false); setHistoryError(""); setHistorySnapshotCount(0);
+        return;
+      }
+      if (!data?.items?.length) {
+        setPriceHistory({});
+        return;
+      }
+      setHistoryLoading(true);
+      setHistoryError("");
+      setHistorySnapshotCount(0);
+      const next: PriceHistory = {};
+      // Always include the currently visible table rows, then fill the remaining
+      // slots with high-turnover items. This keeps the displayed 24h history useful.
+      const visibleBase = visibleItems.filter(item => !item.variantKey);
+      const topTurnover = [...data.items].filter(item => !item.variantKey).sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 200);
+      const ids = Array.from(new Set([...visibleBase, ...topTurnover].map(item => item.id))).slice(0, 300);
+      try {
+        if (ids.length) {
+          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
+          const payload = await response.json() as { snapshots?: { item_id: number; market_price: number; captured_at: string }[]; error?: string; detail?: string };
+          if (!response.ok) throw new Error(payload.detail || payload.error || "Preishistorie konnte nicht geladen werden.");
+          for (const row of payload.snapshots || []) {
+            const itemId = Number(row.item_id);
+            const at = new Date(row.captured_at).getTime();
+            const price = Number(row.market_price);
+            if (!Number.isFinite(itemId) || !Number.isFinite(at) || !Number.isFinite(price) || price <= 0) continue;
+            (next[itemId] ||= []).push({ at, price });
+          }
+        }
+        const count = Object.values(next).reduce((sum, points) => sum + points.length, 0);
+        if (active) {
+          setPriceHistory(next);
+          setHistorySnapshotCount(count);
+          if (count === 0) setHistoryError("Supabase hat für diese Markt-Auswahl keine passenden Snapshots zurückgegeben.");
+        }
+      } catch (err) {
+        if (active) {
+          setPriceHistory({});
+          setHistoryError(err instanceof Error ? err.message : "Historische Preise konnten nicht geladen werden.");
+        }
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    };
+    void loadHistory();
+    return () => { active = false; };
+  }, [data, market, faction, visibleItems]);
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
