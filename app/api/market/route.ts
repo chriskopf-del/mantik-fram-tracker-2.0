@@ -101,8 +101,9 @@ export async function GET(request: Request) {
         } else {
           // Keep the displayed low price and market value from the SAME auction house.
           // Market value is calculated per house, so independent minima can be misleading.
-          if (minPrice > 0 && (previous.minPrice <= 0 || minPrice < previous.minPrice)) {
-            previous.minPrice = minPrice;
+          if (minPrice > 0 && (previous.minPrice <= 0 || minPrice < previous.minPrice)) previous.minPrice = minPrice;
+          // Match the combined historical series: lowest market value across factions.
+          if (marketPrice > 0 && (previous.marketPrice <= 0 || marketPrice < previous.marketPrice)) {
             previous.marketPrice = marketPrice;
             previous.change24h = item.change24h;
           }
