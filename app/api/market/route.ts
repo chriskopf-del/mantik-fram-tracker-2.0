@@ -53,11 +53,6 @@ export async function GET(request: Request) {
         API + "/items?region=eu&set=" + encodeURIComponent(marketSet.set) +
         "&faction=" + houseFaction + "&loc=de",
         forceRefresh
-      ),
-      englishData: await getJson<ApiItems>(
-        API + "/items?region=eu&set=" + encodeURIComponent(marketSet.set) +
-        "&faction=" + houseFaction + "&loc=en",
-        forceRefresh
       )
     })));
 
@@ -65,14 +60,6 @@ export async function GET(request: Request) {
     for (const entry of responses) {
       const indexes: Record<string, number> = {};
       entry.data.fields.forEach((field, index) => { indexes[field] = index; });
-      const englishIndexes: Record<string, number> = {};
-      entry.englishData.fields.forEach((field, index) => { englishIndexes[field] = index; });
-      const englishNames = new Map<number, string>();
-      for (const englishRow of entry.englishData.rows) {
-        const englishId = Number(englishRow[englishIndexes.id]);
-        if (Number.isFinite(englishId)) englishNames.set(englishId, String(englishRow[englishIndexes.name] || ""));
-      }
-
       for (const row of entry.data.rows) {
         const id = Number(row[indexes.id]);
         if (!Number.isInteger(id) || id <= 0) continue;
@@ -93,7 +80,7 @@ export async function GET(request: Request) {
           ...(variantKey ? { variantKey } : {}),
           ...(suffix ? { suffix } : {}),
           name: displayName,
-          nameEn: englishNames.get(id) || "",
+          nameEn: indexes.name_en === undefined ? "" : String(row[indexes.name_en] || ""),
           quality: Number(row[indexes.q] || 0),
           icon: String(row[indexes.icon] || ""),
           minPrice,
