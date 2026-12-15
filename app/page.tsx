@@ -64,6 +64,8 @@ export default function Home() {
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   const [priceHistory, setPriceHistory] = useState<PriceHistory>({});
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historySnapshotCount, setHistorySnapshotCount] = useState(0);
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
@@ -74,6 +76,8 @@ export default function Home() {
         return;
       }
       setHistoryLoading(true);
+      setHistoryError("");
+      setHistorySnapshotCount(0);
       const next: PriceHistory = {};
       const ids = data.items.map(item => item.id);
       try {
@@ -83,8 +87,9 @@ export default function Home() {
         }
         const results = await Promise.all(batches.map(async batch => {
           const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + batch.join(","));
-          if (!response.ok) throw new Error("Preishistorie konnte nicht geladen werden.");
-          return await response.json() as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
+          const payload = await response.json() as { snapshots?: { item_id: number; market_price: number; captured_at: string }[]; error?: string; detail?: string };
+          if (!response.ok) throw new Error(payload.detail || payload.error || "Preishistorie konnte nicht geladen werden.");
+          return payload as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
         }));
         for (const result of results) {
           for (const row of result.snapshots || []) {
@@ -95,9 +100,17 @@ export default function Home() {
             (next[itemId] ||= []).push({ at, price });
           }
         }
-        if (active) setPriceHistory(next);
-      } catch {
-        if (active) setPriceHistory({});
+        const count = Object.values(next).reduce((sum, points) => sum + points.length, 0);
+        if (active) {
+          setPriceHistory(next);
+          setHistorySnapshotCount(count);
+          if (count === 0) setHistoryError("Supabase hat für diese Markt-Auswahl keine passenden Snapshots zurückgegeben.");
+        }
+      } catch (err) {
+        if (active) {
+          setPriceHistory({});
+          setHistoryError(err instanceof Error ? err.message : "Historische Preise konnten nicht geladen werden.");
+        }
       } finally {
         if (active) setHistoryLoading(false);
       }
@@ -206,6 +219,8 @@ export default function Home() {
           <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise aus der gemeinsamen Preisdatenbank."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
+        {historyError && <div className="error-banner">Historie: {historyError}</div>}
+        {!historyError && !historyLoading && historySnapshotCount > 0 && <div className="table-footer"><span>{historySnapshotCount.toLocaleString("de-DE")} historische Preispunkte aus Supabase geladen.</span></div>}
         <div className="view-tabs" role="group" aria-label="Ansicht">
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
           <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Handelswert-Ranking</button>
