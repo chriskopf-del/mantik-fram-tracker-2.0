@@ -130,7 +130,7 @@ export default function Home() {
       try {
         const refreshParam = forceRefreshRef.current ? "&refresh=1" : "";
         forceRefreshRef.current = false;
-        const response = await fetch("/api/market?realm=" + market + "&faction=" + faction + refreshParam, { cache: "no-store" });
+        const response = await fetch("/api/market?realm=" + market + "&faction=" + faction + refreshParam);
         const result = await response.json() as MarketResponse;
         if (!response.ok) throw new Error(result.error || "Marktdaten konnten nicht geladen werden.");
         if (active) {
