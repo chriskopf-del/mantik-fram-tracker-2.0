@@ -94,7 +94,10 @@ export default function Home() {
       const next: PriceHistory = {};
       // Load history only for the 300 highest-value base items. Fetching every
       // market item (40k+) caused dozens of large Supabase requests on each visit.
-      const ids = Array.from(new Set([...data.items].filter(item => !item.variantKey).sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 300).map(item => item.id)));
+      const baseItems = data.items.filter(item => !item.variantKey);
+      const topTurnover = [...baseItems].sort((a,b) => (b.marketPrice * b.soldPerDay) - (a.marketPrice * a.soldPerDay)).slice(0, 150);
+      const topMarket = baseItems.slice(0, 150);
+      const ids = Array.from(new Set([...topMarket, ...topTurnover].map(item => item.id))).slice(0, 300);
       try {
         if (ids.length) {
           const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
@@ -176,7 +179,7 @@ export default function Home() {
     const result = new Map<string, { score: number; discount: number; margin: number; volatility: number; reason: string }>();
     const now = Date.now();
     for (const item of data?.items || []) {
-      if (item.variantKey || item.marketPrice < 10000 || item.minPrice <= 0 || item.auctions < 3 || item.soldPerDay < 1) continue;
+      if (item.variantKey || item.marketPrice <= 0 || item.minPrice <= 0 || item.auctions < 1 || item.soldPerDay < 1) continue;
       const samples = (priceHistory[item.id] || []).filter(point => point.at >= now - 7 * 86400000 && point.price > 0).sort((a,b) => a.at-b.at);
       // A three-day baseline is not yet available for every tracked item.
       // Use at least 4 observations spanning 24h for a provisional score.
