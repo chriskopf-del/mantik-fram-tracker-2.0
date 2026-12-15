@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, CircleHelp, SlidersHorizontal, LoaderCircle, ChevronDown } from "lucide-react";
 import MarketInsights from "./components/MarketInsights";
 
-type Market = "pve" | "pvp";
-type Faction = "alliance" | "horde";
+type Market = "pve" | "pvp" | null;
+type Faction = "alliance" | "horde" | null;
 type MarketItem = {
   id: number; variantKey?: string; suffix?: string; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
@@ -57,8 +57,8 @@ const scanTime = (stamp: number) => stamp
   : "Noch nicht synchronisiert";
 
 export default function Home() {
-  const [market, setMarket] = useState<Market>("pve");
-  const [faction, setFaction] = useState<Faction>("horde");
+  const [market, setMarket] = useState<Market>(null);
+  const [faction, setFaction] = useState<Faction>(null);
   const [query, setQuery] = useState("");
   const [tablePage, setTablePage] = useState(0);
   const pageSize = 100;
@@ -66,7 +66,7 @@ export default function Home() {
   const [view, setView] = useState<"market" | "ranking">("market");
   const [itemType, setItemType] = useState<"all" | "items" | "recipes">("all");
   const [data, setData] = useState<MarketResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
@@ -79,6 +79,10 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     const loadHistory = async () => {
+      if (!market || !faction) {
+        setPriceHistory({}); setHistoryLoading(false); setHistoryError(""); setHistorySnapshotCount(0);
+        return;
+      }
       if (!data?.items?.length) {
         setPriceHistory({});
         return;
@@ -124,6 +128,10 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
+    if (!market || !faction) {
+      setData(null); setPriceHistory({}); setLoading(false); setError(""); setLastFetchedAt(null);
+      return () => { active = false; };
+    }
     const load = async () => {
       setLoading(true);
       setError("");
@@ -197,30 +205,30 @@ export default function Home() {
 
       <section className="market-panel">
         <div className="market-switch" role="group" aria-label="Realm type">
-          <button className={market === "pve" ? "active" : ""} onClick={() => setMarket("pve")}>EU PvE</button>
-          <button className={market === "pvp" ? "active" : ""} onClick={() => setMarket("pvp")}>EU PvP</button>
+          <button type="button" aria-pressed={market === "pve"} className={market === "pve" ? "active" : ""} onClick={() => setMarket("pve")}>EU PvE</button>
+          <button type="button" aria-pressed={market === "pvp"} className={market === "pvp" ? "active" : ""} onClick={() => setMarket("pvp")}>EU PvP</button>
         </div>
         <div className="faction-switch" role="group" aria-label="Auction house faction">
           {(["horde", "alliance"] as Faction[]).map((value) => (
-            <button key={value} className={faction === value ? "selected" : ""} onClick={() => setFaction(value)}>
+            <button type="button" key={value} aria-pressed={faction === value} className={faction === value ? "selected" : ""} onClick={() => setFaction(value)}>
               {value === "alliance" ? "Allianz" : "Horde"}
             </button>
           ))}
         </div>
       </section>
 
-      <MarketInsights items={data?.items || []} realm={market} faction={faction} priceHistory={priceHistory} />
+      {market && faction ? <MarketInsights items={data?.items || []} realm={market} faction={faction} priceHistory={priceHistory} /> : <section className="content-card selection-prompt"><div className="section-kicker">MARKTAUSWAHL</div><h2>Wähle deinen Markt</h2><p>Wähle zuerst EU PvE oder EU PvP und anschließend Horde oder Allianz. Erst danach laden wir Marktdaten und Preishistorie.</p></section>}
 
-      {error && <div className="error-banner">{error} <button onClick={() => setReload((value) => value + 1)}>Erneut versuchen</button></div>}
+      {market && faction && error && <div className="error-banner">{error} <button onClick={() => setReload((value) => value + 1)}>Erneut versuchen</button></div>}
 
-      <section className="stats-grid">
+      {market && faction && <section className="stats-grid">
         <article className="stat-card"><div className="stat-icon gold"><Coins size={18} /></div><div><span>TOP ITEM MARKTWERT</span><strong>{loading ? "…" : gold(best?.marketPrice || 0)}</strong><small>{best?.name || "Höchster Marktwert"}</small></div></article>
         <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && historicalChangeForItem(priceHistory, best, Date.now()) !== null && historicalChangeForItem(priceHistory, best, Date.now()) !== 0 ? ((historicalChangeForItem(priceHistory, best, Date.now()) as number) > 0 ? "+" : "") + (historicalChangeForItem(priceHistory, best, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%" : "—"}</strong><small>24h aus unseren Supabase-Snapshots</small></div></article>
         <article className="stat-card"><div className="stat-icon purple"><Package size={18} /></div><div><span>ITEMS IM MARKT</span><strong>{loading ? "…" : (data?.items.length || 0).toLocaleString("de-DE")}</strong><small>Unterschiedliche Items</small></div></article>
         <article className="stat-card"><div className="stat-icon red"><Swords size={18} /></div><div><span>ANGEBOTE</span><strong>{loading ? "…" : listingCount.toLocaleString("de-DE")}</strong><small>Auktionen im Markt</small></div></article>
-      </section>
+      </section>}
 
-      <section className="content-card">
+      {market && faction && <section className="content-card">
         <div className="content-heading">
           <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise aus der gemeinsamen Preisdatenbank."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
@@ -277,7 +285,7 @@ export default function Home() {
           </div>
         </div>
         <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
-      </section>
+      </section>}
 
       <footer><span>MANTIK’S LIVE TRACKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
     </main>
