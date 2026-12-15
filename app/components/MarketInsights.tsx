@@ -144,6 +144,19 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     }));
   },[items]);
 
+  // Build one normalized-name index per market payload. Farm/drop calculations
+  // previously scanned the entire AH item list for every individual drop.
+  const marketItemIndex = useMemo(() => {
+    const index = new Map<string, Item>();
+    for (const item of items) {
+      if (item.marketPrice <= 0) continue;
+      const keys = [normalizeItemName(item.name), normalizeItemName(item.nameEn || "")].filter(Boolean);
+      for (const key of keys) if (!index.has(key)) index.set(key, item);
+    }
+    return index;
+  }, [items]);
+  const findMarketItem = (name: string) => marketItemIndex.get(normalizeItemName(name));
+
   const selected=items.find(i=>i.id===selectedId)||items[0];
   const points=selected ? priceHistory[selected.id]||[] : [];
   const min=points.length?Math.min(...points.map(p=>p.price)):0;
@@ -204,7 +217,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const normalizeSourceName=(value:string)=>normalizeItemName(value);
   const farmPotential = farmSpots.filter(spot=>spot.kind==="mob").flatMap(spot=>spot.mobs.map(mob=>{
     const pricedDrops=mob.drops.map(drop=>{
-      const live=items.find(i=>i.marketPrice>0&&matchesItemName(i,drop.item));
+      const live=findMarketItem(drop.item);
       const measured=live&&everlootData?.available?everlootData.rates.find(rate=>
         rate.sourceNpcId>0&&rate.itemId===live.id&&typeof rate.sourceName==="string"&&rate.sourceName.length>0&&Number.isFinite(rate.rate)&&normalizeSourceName(rate.sourceName)===normalizeSourceName(mob.name)
       ):undefined;
@@ -218,7 +231,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   })).filter(row=>row.expectedPerKill>0).sort((a,b)=>b.goldPerHour-a.goldPerHour);
   const farmResourcePotential=farmSpots.filter(spot=>spot.kind!=="mob").flatMap(spot=>spot.mobs.map(mob=>{
     const drops=mob.drops.map(drop=>{
-      const live=items.find(item=>item.marketPrice>0&&matchesItemName(item,drop.item));
+      const live=findMarketItem(drop.item);
       return {...drop,price:live?.marketPrice||0};
     }).filter(drop=>drop.price>0);
     const valuePerNode=drops.reduce((sum,drop)=>sum+drop.price*0.95*(drop.quantity||1)*drop.chance/100,0);
@@ -230,7 +243,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const mapRouteSpots=mapRouteIds.map(id=>farmSpots.find(spot=>spot.id===id)).filter((spot):spot is (typeof farmSpots)[number]=>Boolean(spot));
   const mapRouteAnalysis=mapRouteSpots.map(spot=>{
     const mobs=spot.mobs.map(mob=>{
-      const drops=mob.drops.map(drop=>({drop,item:items.find(item=>item.marketPrice>0&&matchesItemName(item,drop.item))}));
+      const drops=mob.drops.map(drop=>({drop,item:findMarketItem(drop.item)}));
       const valuePerKill=drops.reduce((sum,row)=>sum+(row.item?.marketPrice||0)*(row.drop.quantity||1)*row.drop.chance/100,0);
       return {mob,drops,valuePerKill};
     });
@@ -239,16 +252,16 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     const bestDrops=mobs.flatMap(row=>row.drops.filter(entry=>entry.item).map(entry=>({name:entry.drop.item,price:entry.item!.marketPrice,chance:entry.drop.chance,mob:row.mob.name}))).sort((a,b)=>b.price*a.chance-a.price*b.chance).slice(0,3);
     return {spot,mobs,pricedMobCount:pricedMobs.length,avgValuePerKill,valuePer100Kills:avgValuePerKill*100,bestDrops};
   });
-  const mapZoneDrops=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({drop,mob,spot,item:items.find(item=>matchesItemName(item,drop.item))}))));
+  const mapZoneDrops=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({drop,mob,spot,item:findMarketItem(drop.item)}))));
   const mapContinentSpots=farmSpots.filter(spot=>spot.continent===mapContinent||spot.continent.includes(mapContinent));
   const mapContinentMarkers=mapContinentSpots.flatMap(spot=>(spot.zones?.length?spot.zones:[spot.zone]).filter(zone=>farmAreas.some(area=>area.name===zone&&area.continent===mapContinent)).map(zone=>({spot,zone})));
-  const mapResourceRows=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({spot,mob,drop,item:items.find(item=>matchesItemName(item,drop.item))})))).filter(row=>mapResourceFilter==="all"||(mapResourceFilter==="herbs"&&/herb|lotus|foil|moss|leaf|bloom|root|kingsblood|bruiseweed|sungrass|dreamfoil/i.test(row.drop.item))||(mapResourceFilter==="ore"&&/ore|stone|bar|crystal|gem|thorium|mithril|iron|copper|tin|silver|gold/i.test(row.drop.item))||(mapResourceFilter==="loot"&&!/herb|lotus|foil|moss|leaf|bloom|root|kingsblood|bruiseweed|sungrass|dreamfoil|ore|stone|bar|crystal|gem|thorium|mithril|iron|copper|tin|silver|gold/i.test(row.drop.item)));
+  const mapResourceRows=mapZoneSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({spot,mob,drop,item:findMarketItem(drop.item)})))).filter(row=>mapResourceFilter==="all"||(mapResourceFilter==="herbs"&&/herb|lotus|foil|moss|leaf|bloom|root|kingsblood|bruiseweed|sungrass|dreamfoil/i.test(row.drop.item))||(mapResourceFilter==="ore"&&/ore|stone|bar|crystal|gem|thorium|mithril|iron|copper|tin|silver|gold/i.test(row.drop.item))||(mapResourceFilter==="loot"&&!/herb|lotus|foil|moss|leaf|bloom|root|kingsblood|bruiseweed|sungrass|dreamfoil|ore|stone|bar|crystal|gem|thorium|mithril|iron|copper|tin|silver|gold/i.test(row.drop.item)));
 
   const allMobDrops = mobFarmSpots.flatMap(spot=>spot.mobs.flatMap(mob=>mob.drops.map(drop=>({ ...drop, zone:spot.zone, mob:mob.name, source:spot.sourceLabel }))));
-  const pricedDropNames = new Set(allMobDrops.filter(drop=>items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item));
+  const pricedDropNames = new Set(allMobDrops.filter(drop=>Boolean(findMarketItem(drop.item))).map(drop=>drop.item));
   const farmDropCoverage = pricedDropNames.size;
   const farmDropTotal = new Set(allMobDrops.map(drop=>drop.item)).size;
-  const unmatchedFarmDrops = allMobDrops.filter(drop=>!items.some(item=>item.marketPrice>0&&matchesItemName(item,drop.item))).map(drop=>drop.item).filter((name,index,all)=>all.indexOf(name)===index).sort((a,b)=>a.localeCompare(b,"en"));
+  const unmatchedFarmDrops = allMobDrops.filter(drop=>!Boolean(findMarketItem(drop.item))).map(drop=>drop.item).filter((name,index,all)=>all.indexOf(name)===index).sort((a,b)=>a.localeCompare(b,"en"));
   const farmDropCoveragePercent = farmDropTotal ? Math.round(farmDropCoverage/farmDropTotal*100) : 0;
 
   const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
@@ -313,7 +326,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const addFarm=()=>{
     const q=Number(farmQty),h=Number(farmHours),cost=Number(farmCosts);
     if(!farmName.trim()||!farmItem.trim()||q<=0||h<=0||cost<0)return;
-    const matched=items.find(i=>matchesItemName(i,farmItem));
+    const matched=findMarketItem(farmItem);
     setFarms(old=>[...old,{id:crypto.randomUUID(),name:farmName.trim(),itemName:farmItem.trim(),quantity:q,hours:h,costs:cost*10000,price:matched?.marketPrice||0}]);
     setFarmName("");setFarmItem("");setFarmQty("100");setFarmHours("1");setFarmCosts("0");
   };
@@ -522,7 +535,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <section className="farmmap-detail"><div className="farmmap-panel-heading"><div><strong>{mapZone||"Gebiet auswählen"}</strong><small>{mapZoneSpots.length} hinterlegte Farmspots</small></div><button className="farmdb-expand" onClick={()=>{setFarmAreaFilter(mapZone);setTab("farmdb");}}>In Datenbank öffnen ↗</button></div>
           {mapZoneSpots.length?mapZoneSpots.map(spot=><article className="farmmap-spot" key={spot.id}>
             <div className="farmmap-spot-heading"><div><strong>{spot.mobs.map(mob=>mob.name).join(" · ")}</strong><small>{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}{spot.profession?" · "+spot.profession:""}</small></div><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={14} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button><button className="farmmap-add-route" onClick={()=>setMapRouteIds(old=>old.includes(spot.id)?old:[...old,spot.id])} disabled={mapRouteIds.includes(spot.id)}>{mapRouteIds.includes(spot.id)?"In Route":"Route +"}</button></div>
-            {spot.note&&<p>{spot.note}</p>}<div className="farmmap-drop-list">{spot.mobs.flatMap(mob=>mob.drops.map(drop=>{const live=items.find(item=>matchesItemName(item,drop.item));return <div className="farmmap-drop" key={mob.name+"-"+drop.item}><span>{drop.item}<small>{mob.name} · {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{drop.quantity&&drop.quantity!==1?" · Ø "+drop.quantity+" Stück":""}</small></span><strong>{live?.marketPrice?fmt(live.marketPrice):"Kein Marktpreis"}</strong>{live?.url&&<a href={live.url} target="_blank" rel="noreferrer">Markt ↗</a>}</div>;}))}</div>
+            {spot.note&&<p>{spot.note}</p>}<div className="farmmap-drop-list">{spot.mobs.flatMap(mob=>mob.drops.map(drop=>{const live=findMarketItem(drop.item);return <div className="farmmap-drop" key={mob.name+"-"+drop.item}><span>{drop.item}<small>{mob.name} · {drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{drop.quantity&&drop.quantity!==1?" · Ø "+drop.quantity+" Stück":""}</small></span><strong>{live?.marketPrice?fmt(live.marketPrice):"Kein Marktpreis"}</strong>{live?.url&&<a href={live.url} target="_blank" rel="noreferrer">Markt ↗</a>}</div>;}))}</div>
             <div className="farmdb-source"><span>{spot.evidence} · {spot.sourceLabel}</span><a href={spot.source} target="_blank" rel="noreferrer">Quelle ↗</a></div>
           </article>):<div className="tool-empty"><MapPin size={22}/><strong>Noch keine konkreten Farmspots</strong><span>Dieses Gebiet ist im Gebietsindex vorhanden, aber die Datenbank enthält dafür noch keine Mob- oder Drop-Einträge.</span></div>}
         </section>
@@ -544,7 +557,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       <div className="farmdb-count">{visibleFarmSpots.length} von {farmSpots.length} Farmspots angezeigt</div> <button className="farmdb-favorites-filter" onClick={()=>setFarmAreaFilter(old=>old==="__favorites__"?"":"__favorites__")}>Favoriten: {farmFavorites.length}</button><div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className={"farmdb-card "+(isSpotExpanded(spot.id)?"expanded":"")} key={spot.id}>
         <div className="farmdb-card-top"><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={15} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4><button type="button" className="farmdb-title-button" aria-expanded={isSpotExpanded(spot.id)} onClick={()=>toggleExpandedSpot(spot.id)}>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</button></h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
         {spot.profession&&<div className="farmdb-profession">{spot.profession}{spot.skill?" · Skill "+spot.skill:""}{spot.spawnPoints?" · "+spot.spawnPoints.toLocaleString("de-DE")+" Spawnpunkte":""}</div>}
-        {(isSpotExpanded(spot.id)?spot.mobs:spot.mobs.slice(0,1)).map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=items.find(i=>matchesItemName(i,drop.item));return <div className="farmdb-drop" key={drop.item}><span>{live?.url?<a href={live.url} target="_blank" rel="noreferrer">{drop.item}</a>:drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
+        {(isSpotExpanded(spot.id)?spot.mobs:spot.mobs.slice(0,1)).map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=findMarketItem(drop.item);return <div className="farmdb-drop" key={drop.item}><span>{live?.url?<a href={live.url} target="_blank" rel="noreferrer">{drop.item}</a>:drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
         {spot.zones&&<p className="farmdb-zones">Gebiete: {spot.zones.join(" · ")}</p>}
         {spot.note&&<p className="farmdb-note">{spot.note}</p>}
         <button type="button" className="farmdb-expand" aria-expanded={isSpotExpanded(spot.id)} onClick={()=>toggleExpandedSpot(spot.id)}>{isSpotExpanded(spot.id)?"Details schließen":`Alle ${spot.mobs.length} Mobs & Drops anzeigen`} <ChevronDown size={13}/></button>
@@ -581,7 +594,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     {tab==="farms"&&<div className="tool-content">
       <div className="tool-row"><div><h3><Pickaxe size={17}/> Farmspot-Rechner</h3><p>Trage deine gemessene Ausbeute ein. Der Rechner bewertet sie zum aktuellen Marktwert, falls das Item gefunden wird.</p></div></div>
       <div className="tool-form"><label>Farmspot / Route<input value={farmName} onChange={e=>setFarmName(e.target.value)} placeholder="z. B. Silithus – Elementare"/></label><label>Itemname<input value={farmItem} onChange={e=>setFarmItem(e.target.value)} placeholder="Exakter Itemname"/></label><label>Menge pro Run<input type="number" min="1" value={farmQty} onChange={e=>setFarmQty(e.target.value)}/></label><label>Stunden pro Run<input type="number" min="0.1" step="0.1" value={farmHours} onChange={e=>setFarmHours(e.target.value)}/></label><label>Kosten pro Stunde (G)<input type="number" min="0" value={farmCosts} onChange={e=>setFarmCosts(e.target.value)}/></label><button onClick={addFarm}><Plus size={15}/> Farmspot speichern</button></div>
-      {farms.map(f=>{const current=items.find(i=>matchesItemName(i,f.itemName));const price=current?.marketPrice||f.price;const perHour=(f.quantity*f.hours?f.quantity/f.hours:0)*price-f.costs;return <div className="farm-result" key={f.id}><div><strong>{f.name}</strong><small>{f.quantity} × {f.itemName} · {f.hours} Std.</small></div><strong>{fmt(perHour)} / Std.</strong><button onClick={()=>setFarms(old=>old.filter(x=>x.id!==f.id))} aria-label="Farmspot löschen"><Trash2 size={15}/></button></div>;})}
+      {farms.map(f=>{const current=findMarketItem(f.itemName);const price=current?.marketPrice||f.price;const perHour=(f.quantity*f.hours?f.quantity/f.hours:0)*price-f.costs;return <div className="farm-result" key={f.id}><div><strong>{f.name}</strong><small>{f.quantity} × {f.itemName} · {f.hours} Std.</small></div><strong>{fmt(perHour)} / Std.</strong><button onClick={()=>setFarms(old=>old.filter(x=>x.id!==f.id))} aria-label="Farmspot löschen"><Trash2 size={15}/></button></div>;})}
       <p className="tool-note">Schätzung auf Basis deiner eingetragenen Menge und des Marktwerts. Nicht enthalten: Verkaufsgebühren, nicht verkaufte Ware, Konkurrenz oder Respawn-Zeiten.</p>
     </div>}
 
