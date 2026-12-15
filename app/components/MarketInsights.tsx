@@ -124,7 +124,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
     setHydratedKey(storageKey);
   },[storageKey]);
 
-  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farm-runs",farmRuns); },[farmRuns,storageKey,hydratedKey]);\n  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":favorites",favorites); },[favorites,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farm-runs",farmRuns); },[farmRuns,storageKey,hydratedKey]);
+  useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":favorites",favorites); },[favorites,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":alerts",alerts); },[alerts,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":farms",farms); },[farms,storageKey,hydratedKey]);
   useEffect(()=>{ if(hydratedKey===storageKey) write(storageKey+":drops",drops); },[drops,storageKey,hydratedKey]);
