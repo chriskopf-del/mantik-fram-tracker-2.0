@@ -20,7 +20,9 @@ type ApiItems = {
 async function getJson<T>(url: string, forceRefresh = false): Promise<T> {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, "Accept": "application/json" },
-    cache: "no-store" as const
+    // Reuse Umbral's response for five minutes instead of downloading all
+    // realm/faction/localization payloads on every page visit.
+    next: { revalidate: forceRefresh ? 0 : 300 }
   });
   if (!response.ok) throw new Error("Umbral Market returned HTTP " + response.status);
   return response.json() as Promise<T>;
