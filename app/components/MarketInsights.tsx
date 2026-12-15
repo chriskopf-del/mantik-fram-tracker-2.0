@@ -494,11 +494,11 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
 
     {tab==="farmmap"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Eigene interaktive Karte mit Farmspot-Markern und deiner Route direkt im Tracker – ohne externes Kartenfenster.</p></div><span className="farmmap-native-tag">LIVE FARMKARTE</span></div>
+      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Ein Punkt steht für ein Gebiet, die Zahl zeigt dort hinterlegte Farmspots. Klick wählt das Gebiet aus; zur Route fügst du einen Spot anschließend bewusst über „Route +“ hinzu.</p></div><span className="farmmap-native-tag">LIVE FARMKARTE</span></div>
       <FarmRouteMap spots={farmSpots} routeIds={mapRouteIds} onToggleRoute={id=>setMapRouteIds(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id])} selectedZone={mapZone} onSelectZone={setMapZone} />
       <div className="farmdb-intro farmmap-native-heading"><div><h3><MapPin size={17}/> Deine Farmspots & Live-Marktpreise</h3><p>Gebiet auswählen, hinterlegte Farmspots und Drops mit den aktuellen Preisen deines Realms vergleichen.</p></div></div>
       <section className="farmmap-tools-panel">
-        <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmspot-Marker</strong><small>Gebietsmarker aus deinen hinterlegten Farmdaten – keine exakten Spawnpunkte.</small></div><span>{mapContinentSpots.length} Spots auf diesem Kontinent</span></div>
+        <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmspot-Marker</strong><small>Ein Marker pro Gebiet. Die Zahl zeigt, wie viele Farmspots dort hinterlegt sind; die Position markiert nur die Gebietsmitte.</small></div><span>{mapContinentSpots.length} Spots auf diesem Kontinent</span></div>
         <div className="farmmap-marker-list">{mapContinentMarkers.map((marker,index)=><button key={marker.spot.id+"-"+marker.zone} className={"farmmap-marker "+(mapZone===marker.zone?"active":"")} onClick={()=>setMapZone(marker.zone)}><span className="farmmap-marker-pin">{index+1}</span><span><b>{marker.zone}</b><small>{marker.spot.kind==="gather"?"Sammeln":marker.spot.kind==="skin"?"Kürschnern":"Mob-Farm"} · {marker.spot.mobs.map(mob=>mob.name).join(", ")}</small></span></button>)}</div>
       </section>
       <section className="farmmap-tools-panel">
