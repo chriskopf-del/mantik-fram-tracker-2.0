@@ -85,20 +85,15 @@ export default function Home() {
       setHistoryError("");
       setHistorySnapshotCount(0);
       const next: PriceHistory = {};
-      const ids = Array.from(new Set(data.items.filter(item => !item.variantKey).map(item => item.id)));
+      // Load history only for the 300 highest-value base items. Fetching every
+      // market item (40k+) caused dozens of large Supabase requests on each visit.
+      const ids = Array.from(new Set(data.items.filter(item => !item.variantKey).slice(0, 300).map(item => item.id)));
       try {
-        const batches: number[][] = [];
-        for (let start = 0; start < ids.length; start += 1000) {
-          batches.push(ids.slice(start, start + 1000));
-        }
-        const results = await Promise.all(batches.map(async batch => {
-          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + batch.join(","));
+        if (ids.length) {
+          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
           const payload = await response.json() as { snapshots?: { item_id: number; market_price: number; captured_at: string }[]; error?: string; detail?: string };
           if (!response.ok) throw new Error(payload.detail || payload.error || "Preishistorie konnte nicht geladen werden.");
-          return payload as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
-        }));
-        for (const result of results) {
-          for (const row of result.snapshots || []) {
+          for (const row of payload.snapshots || []) {
             const itemId = Number(row.item_id);
             const at = new Date(row.captured_at).getTime();
             const price = Number(row.market_price);
