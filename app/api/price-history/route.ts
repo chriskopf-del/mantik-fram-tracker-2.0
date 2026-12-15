@@ -77,7 +77,7 @@ export async function GET(request: Request) {
         .map(row => Number(row.market_price))
         .filter(price => Number.isFinite(price) && price > 0)
         .sort((a, b) => a - b);
-      if (!prices.length) continue;
+      if (!prices.length) return;
       const middle = Math.floor(prices.length / 2);
       const market_price = prices.length % 2
         ? prices[middle]
