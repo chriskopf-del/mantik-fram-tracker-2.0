@@ -267,11 +267,11 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const recipeItems=items.filter(i=>/^(rezept|recipe)\s*:/i.test(i.name.trim()));
   const craftOutput=items.find(i=>i.id===Number(craftOutputId));
   const selectedRecipe=recipes.find(r=>r.outputId===Number(craftOutputId));
-  const findCraftItem=(id:number,name:string)=>items.find(i=>i.id===id)||items.find(i=>matchesItemName(i,name));
+  const findCraftItem=(id:number,name:string)=>items.find(i=>i.id===id)||findMarketItem(name);
   const selectCraftOutput=(id:string)=>{setCraftOutputId(id);setCraftOutputPrice("");const recipe=recipes.find(r=>r.outputId===Number(id));setCraftMaterials(recipe?recipe.materials.map(m=>({id:String(findCraftItem(m.id,m.name)?.id||""),name:m.name,quantity:String(m.quantity)})):[{id:"",name:"",quantity:"1"}]);};
   const craftCount=Math.max(1,Number(craftBatch)||1);
   const craftMaterialRows=craftMaterials.map(row=>{
-    const item=items.find(i=>i.id===Number(row.id))||items.find(i=>matchesItemName(i,row.name));
+    const item=items.find(i=>i.id===Number(row.id))||findMarketItem(row.name);
     const quantity=Math.max(0,Number(row.quantity)||0);
     return {item,quantity,cost:(item?.marketPrice||0)*quantity};
   });
@@ -287,7 +287,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const assistantCrafts=recipes.map(recipe=>{
     const output=items.find(item=>item.id===recipe.outputId);
     if(!output||output.marketPrice<=0)return null;
-    const materials=recipe.materials.map(material=>({material,item:items.find(item=>item.id===material.id)||items.find(item=>matchesItemName(item,material.name))}));
+    const materials=recipe.materials.map(material=>({material,item:items.find(item=>item.id===material.id)||findMarketItem(material.name)}));
     if(!materials.length||materials.some(row=>!row.item||row.item.marketPrice<=0))return null;
     const cost=materials.reduce((sum,row)=>sum+row.item!.marketPrice*row.material.quantity,0);
     const auctionFee=output.marketPrice*feeRate;
