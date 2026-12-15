@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const query = new URLSearchParams({
     select: "item_id,market_price,captured_at",
     realm: `eq.${realm}`,
-    faction: `eq.${faction}`,
+    // The cron stores one snapshot per individual faction. The combined market view\n    // must therefore read all three and combine them below.\n    faction: faction === "all" ? "in.(alliance,horde,neutral)" : `eq.${faction}`,
     captured_at: `gte.${new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()}`,
     item_id: `in.(${ids.join(",")})`,
     order: "captured_at.asc",
