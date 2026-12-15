@@ -7,7 +7,7 @@ export const maxDuration = 60;
 const factions = ["all", "alliance", "horde", "neutral"];
 const realms = ["pve", "pvp"];
 
-type Snapshot = { item_id: number; market_price: number; captured_at: string };
+type Snapshot = { item_id: number; variant_key: string; market_price: number; captured_at: string };
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   }
 
   const baseFilters = (queryFaction: string) => new URLSearchParams({
-    select: "item_id,market_price,captured_at",
+    select: "item_id,variant_key,market_price,captured_at",
     realm: "eq." + realm,
     faction: "eq." + queryFaction,
     item_id: "in.(" + ids.join(",") + ")",
@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     // Reconstruct "all" from the three faction snapshots at each exact capture time.
     const combined = new Map<string, Snapshot>();
     for (const snapshot of valid) {
-      const key = String(snapshot.item_id) + "|" + snapshot.captured_at;
+      const key = String(snapshot.item_id) + "|" + (snapshot.variant_key || "") + "|" + snapshot.captured_at;
       const previous = combined.get(key);
       if (!previous || Number(snapshot.market_price) < Number(previous.market_price)) combined.set(key, snapshot);
     }
@@ -88,9 +88,9 @@ export async function GET(request: Request) {
     const buckets = new Map<string, Snapshot>();
     for (const snapshot of Array.from(combined.values())) {
       const bucket = Math.floor(new Date(snapshot.captured_at).getTime() / (4 * 60 * 60 * 1000));
-      buckets.set(String(snapshot.item_id) + "|" + bucket, snapshot);
+      buckets.set(String(snapshot.item_id) + "|" + (snapshot.variant_key || "") + "|" + bucket, snapshot);
     }
-    const sampled = Array.from(buckets.values()).sort((x, y) => x.item_id - y.item_id || x.captured_at.localeCompare(y.captured_at));
+    const sampled = Array.from(buckets.values()).sort((x, y) => x.item_id - y.item_id || (x.variant_key || "").localeCompare(y.variant_key || "") || x.captured_at.localeCompare(y.captured_at));
 
     return NextResponse.json({
       realm,
