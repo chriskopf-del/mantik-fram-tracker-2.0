@@ -7,7 +7,7 @@ import MarketInsights from "./components/MarketInsights";
 type Market = "pve" | "pvp";
 type Faction = "all" | "alliance" | "horde" | "neutral";
 type MarketItem = {
-  id: number; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
+  id: number; variantKey?: string; suffix?: string; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
 };
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
@@ -36,6 +36,12 @@ const historicalChange = (history: PriceHistory, item: MarketItem, now: number) 
   if (previous === null || previous <= 0 || item.marketPrice <= 0) return null;
   return ((item.marketPrice - previous) / previous) * 100;
 };
+const historicalPriceForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
+  item.variantKey ? null : historicalPrice(history, item.id, days, now);
+const historicalChangeForItem = (history: PriceHistory, item: MarketItem, now: number) =>
+  item.variantKey ? null : historicalChange(history, item, now);
+const historicalStatusForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
+  item.variantKey ? "Varianten-Historie nicht getrennt" : historicalStatus(history, item.id, days, now);
 const historicalStatus = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const points = history[itemId] || [];
   if (!points.length) return "Noch keine Daten";
@@ -79,7 +85,7 @@ export default function Home() {
       setHistoryError("");
       setHistorySnapshotCount(0);
       const next: PriceHistory = {};
-      const ids = data.items.map(item => item.id);
+      const ids = Array.from(new Set(data.items.filter(item => !item.variantKey).map(item => item.id)));
       try {
         const batches: number[][] = [];
         for (let start = 0; start < ids.length; start += 1000) {
@@ -209,7 +215,7 @@ export default function Home() {
 
       <section className="stats-grid">
         <article className="stat-card"><div className="stat-icon gold"><Coins size={18} /></div><div><span>TOP ITEM MARKTWERT</span><strong>{loading ? "…" : gold(best?.marketPrice || 0)}</strong><small>{best?.name || "Höchster Marktwert"}</small></div></article>
-        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && historicalChange(priceHistory, best, Date.now()) !== null && historicalChange(priceHistory, best, Date.now()) !== 0 ? ((historicalChange(priceHistory, best, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, best, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%" : "—"}</strong><small>24h aus unseren Supabase-Snapshots</small></div></article>
+        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && historicalChangeForItem(priceHistory, best, Date.now()) !== null && historicalChangeForItem(priceHistory, best, Date.now()) !== 0 ? ((historicalChangeForItem(priceHistory, best, Date.now()) as number) > 0 ? "+" : "") + (historicalChangeForItem(priceHistory, best, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%" : "—"}</strong><small>24h aus unseren Supabase-Snapshots</small></div></article>
         <article className="stat-card"><div className="stat-icon purple"><Package size={18} /></div><div><span>ITEMS IM MARKT</span><strong>{loading ? "…" : (data?.items.length || 0).toLocaleString("de-DE")}</strong><small>Unterschiedliche Items</small></div></article>
         <article className="stat-card"><div className="stat-icon red"><Swords size={18} /></div><div><span>ANGEBOTE</span><strong>{loading ? "…" : listingCount.toLocaleString("de-DE")}</strong><small>Auktionen im Markt</small></div></article>
       </section>
@@ -246,13 +252,13 @@ export default function Home() {
             <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 3D</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
               {items.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id + "|" + (item.variantKey || "")}>
                   <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 1, Date.now())}</span>}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 3, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 7, Date.now())}</span>}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 30, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 3, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 7, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 7, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 30, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 30, Date.now())}</span>}</td>
                   <td className={historicalChange(priceHistory, item, Date.now()) === null || historicalChange(priceHistory, item, Date.now()) === 0 ? "muted" : (historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "trend-up" : "trend-down"}>{historicalChange(priceHistory, item, Date.now()) === null ? "—" : ((historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, item, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
