@@ -20,7 +20,7 @@ const gold = (copper: number) => copper > 0
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) <= 500;
 const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  const tolerance = (days === 1 ? 24 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
   const candidates = (history[itemId] || [])
     .filter(point => point.price > 0 && Number.isFinite(point.price) && Math.abs(point.at - target) <= tolerance)
     .sort((a, b) => Math.abs(a.at - target) - Math.abs(b.at - target))
