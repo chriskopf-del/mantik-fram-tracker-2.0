@@ -41,3 +41,18 @@ Do not resell or republish the source data as an independent price feed. Do not 
 3. Build the NPC/drop-rate dataset for WoW Forever.
 4. Calculate gold per 100 kills and gold per hour from verified drop chances and market values.
 5. Add scheduled persistence if historical snapshots beyond the source API are needed.
+
+
+## Historical price snapshots
+
+The protected `/api/price-snapshot` endpoint collects current EU PvE/PvP prices for all,
+Alliance, Horde and Neutral and writes positive market prices to Supabase
+`public.price_snapshots`. Configure `CRON_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`
+and `SUPABASE_SECRET_KEY` in Vercel. Apply `supabase/price-snapshots-index.sql`
+once in the Supabase SQL Editor, then call the endpoint on a schedule with
+`Authorization: Bearer <CRON_SECRET>` (recommended: every 30 minutes).
+
+The endpoint is intentionally protected and does not schedule itself. Configure
+a scheduler (for example a cron service) to call the deployed URL
+`https://YOUR-DOMAIN/api/price-snapshot`. Historical columns fill only after
+the first snapshot has been stored and the corresponding time window has elapsed.
