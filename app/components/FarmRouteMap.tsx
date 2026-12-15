@@ -10,7 +10,7 @@ const ZONES=[{"id":1411,"name":"Durotar","rect":[238.61,290.63,356.66,369.33]},{
 const zonePosition=(name:string)=>{const zone=ZONES.find(z=>z.name===name);if(!zone)return null;const [left,top,right,bottom]=zone.rect;return {x:((left+right)/2)/1002*100,y:((top+bottom)/2)/668*100};};
 
 export default function FarmRouteMap({spots,routeIds,onToggleRoute,selectedZone,onSelectZone}:Props){
-  const markers=useMemo(()=>spots.flatMap(spot=>(spot.zones?.length?spot.zones:[spot.zone]).map(zone=>({spot,zone,pos:zonePosition(zone)})).filter((row):row is {spot:FarmSpot;zone:string;pos:{x:number;y:number}}=>!!row.pos)),[spots]);
+  const markers=useMemo(()=>{const grouped=new Map<string,FarmSpot[]>();for(const spot of spots){for(const zone of (spot.zones?.length?spot.zones:[spot.zone])){if(!zonePosition(zone))continue;const rows=grouped.get(zone)||[];if(!rows.some(row=>row.id===spot.id))rows.push(spot);grouped.set(zone,rows);}}return [...grouped.entries()].map(([zone,zoneSpots])=>({zone,spots:zoneSpots,pos:zonePosition(zone)!}));},[spots]);
   const route=useMemo(()=>routeIds.map(id=>spots.find(spot=>spot.id===id)).filter((spot):spot is FarmSpot=>!!spot).map(spot=>({spot,zone:(spot.zones?.find(name=>zonePosition(name))||spot.zone),pos:zonePosition(spot.zones?.find(name=>zonePosition(name))||spot.zone)})).filter((row):row is {spot:FarmSpot;zone:string;pos:{x:number;y:number}}=>!!row.pos),[routeIds,spots]);
   const line=route.map(row=>row.pos.x+","+row.pos.y).join(" ");
   return <div className="mantik-world-map">
@@ -18,8 +18,8 @@ export default function FarmRouteMap({spots,routeIds,onToggleRoute,selectedZone,
     <svg className="mantik-world-map-overlay" viewBox="0 0 1002 668" preserveAspectRatio="none" aria-label="Farmspots und Route auf der Azeroth-Karte">
       {route.length>1&&<polyline className="mantik-route-line" points={route.map(row=>(row.pos.x/100*1002)+","+(row.pos.y/100*668)).join(" ")} />}
     </svg>
-    {markers.map(({spot,zone,pos})=>{const routeIndex=route.findIndex(row=>row.spot.id===spot.id);const routeZone=routeIndex>=0?route[routeIndex].zone:null;const isRouteStop=routeIndex>=0&&zone===routeZone;return <button key={spot.id+"-"+zone} type="button" className={"mantik-map-pin "+(isRouteStop?"is-route ":"")+(selectedZone===zone?"is-selected":"")} style={{left:pos.x+"%",top:pos.y+"%"}} title={zone+" · "+spot.mobs.map(m=>m.name).join(", ")} onClick={()=>{onSelectZone(zone);onToggleRoute(spot.id);}}><span>{isRouteStop?routeIndex+1:"+"}</span></button>;})}
-    <div className="mantik-map-legend"><span><i className="farm"/> Farmspot</span><span><i className="route"/> Route</span><small>{route.length} Stopps · Marker zeigen Gebietsmitten</small></div>
+    {markers.map(({zone,spots:zoneSpots,pos})=>{const routeIndexes=route.map((row,index)=>zonePosition(row.zone)?.x===pos.x&&zonePosition(row.zone)?.y===pos.y?index+1:0).filter(Boolean);return <button key={zone} type="button" className={"mantik-map-pin "+(routeIndexes.length?"is-route ":"")+(selectedZone===zone?"is-selected":"")} style={{left:pos.x+"%",top:pos.y+"%"}} title={zone+" · "+zoneSpots.length+" Farmspot(s): "+zoneSpots.map(spot=>spot.mobs.map(m=>m.name).join(", ")).join("; ")} onClick={()=>onSelectZone(zone)}><span>{routeIndexes[0]||zoneSpots.length}</span></button>;})}
+    <div className="mantik-map-legend"><span><i className="farm"/> Farmspot</span><span><i className="route"/> Route</span><small>{route.length} Stopps · Punkt = Gebiet, Zahl = Farmspots im Gebiet</small></div>
     <div className="mantik-map-credit">Kartenbild: WoW Forever World Map · <a href="https://peligaming.com/tools/wow-forever/world-map" target="_blank" rel="noreferrer">Quelle öffnen</a></div>
   </div>;
 }
