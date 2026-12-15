@@ -40,7 +40,7 @@ const historicalStatus = (history: PriceHistory, itemId: number, days: number, n
   const points = history[itemId] || [];
   if (!points.length) return "Noch keine Daten";
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  const tolerance = (days === 1 ? 24 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
   if (points.some(point => Math.abs(point.at - target) <= tolerance)) return "";
   const oldest = Math.min(...points.map(point => point.at));
   if (oldest > target + tolerance) return "Historie wird gesammelt";
