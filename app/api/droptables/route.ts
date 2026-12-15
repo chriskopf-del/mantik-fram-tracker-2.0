@@ -38,16 +38,16 @@ export async function GET() {
       const kills = buckets.reduce((sum, bucket) => sum + (bucket.kills || 0), 0);
       const lootable = buckets.reduce((sum, bucket) => sum + (bucket.lootable || 0), 0);
       const opened = buckets.reduce((sum, bucket) => sum + (bucket.opened || 0), 0);
-      const totals = new Map<string, { drops: number; qty: number }>();
+      const totals: Record<string, { drops: number; qty: number }> = {};
       for (const bucket of buckets) {
         for (const [itemId, item] of Object.entries(bucket.items || {})) {
-          const old = totals.get(itemId) || { drops: 0, qty: 0 };
+          const old = totals[itemId] || { drops: 0, qty: 0 };
           old.drops += item.drops || 0;
           old.qty += item.qty || 0;
-          totals.set(itemId, old);
+          totals[itemId] = old;
         }
       }
-      const drops = [...totals.entries()].map(([itemId, count]) => ({
+      const drops = Object.entries(totals).map(([itemId, count]) => ({
         itemId: Number(itemId),
         drops: count.drops,
         quantity: count.qty,
