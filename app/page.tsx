@@ -77,11 +77,16 @@ export default function Home() {
       const next: PriceHistory = {};
       const ids = data.items.map(item => item.id);
       try {
-        for (let start = 0; start < ids.length; start += 250) {
-          const batch = ids.slice(start, start + 250);
+        const batches: number[][] = [];
+        for (let start = 0; start < ids.length; start += 1000) {
+          batches.push(ids.slice(start, start + 1000));
+        }
+        const results = await Promise.all(batches.map(async batch => {
           const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + batch.join(","));
           if (!response.ok) throw new Error("Preishistorie konnte nicht geladen werden.");
-          const result = await response.json() as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
+          return await response.json() as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
+        }));
+        for (const result of results) {
           for (const row of result.snapshots || []) {
             const itemId = Number(row.item_id);
             const at = new Date(row.captured_at).getTime();
