@@ -495,7 +495,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
     {tab==="farmmap"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Ein Punkt steht für ein Gebiet, die Zahl zeigt dort hinterlegte Farmspots. Klick wählt das Gebiet aus; zur Route fügst du einen Spot anschließend bewusst über „Route +“ hinzu.</p></div><span className="farmmap-native-tag">LIVE FARMKARTE</span></div>
-      <FarmRouteMap spots={farmSpots} routeIds={mapRouteIds} onToggleRoute={id=>setMapRouteIds(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id])} selectedZone={mapZone} onSelectZone={setMapZone} />
+      <FarmRouteMap spots={farmSpots} routeIds={mapRouteIds} selectedZone={mapZone} onSelectZone={setMapZone} />
       <div className="farmdb-intro farmmap-native-heading"><div><h3><MapPin size={17}/> Deine Farmspots & Live-Marktpreise</h3><p>Gebiet auswählen, hinterlegte Farmspots und Drops mit den aktuellen Preisen deines Realms vergleichen.</p></div></div>
       <section className="farmmap-tools-panel">
         <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmspot-Marker</strong><small>Ein Marker pro Gebiet. Die Zahl zeigt, wie viele Farmspots dort hinterlegt sind; die Position markiert nur die Gebietsmitte.</small></div><span>{mapContinentSpots.length} Spots auf diesem Kontinent</span></div>
