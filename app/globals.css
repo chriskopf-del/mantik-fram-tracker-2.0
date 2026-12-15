@@ -492,3 +492,16 @@ footer span:first-child,footer a { color:#9fc4ff; }
 }
 
 .table-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 25px;border-top:1px solid var(--line);color:var(--muted);font:10px 'DM Mono',monospace}.table-pagination>div{display:flex;gap:7px}.table-pagination button{border:1px solid var(--line);border-radius:6px;background:#0d1117;color:#dce4ef;padding:8px 12px;font-size:10px;cursor:pointer}.table-pagination button:disabled{opacity:.35;cursor:not-allowed}@media(max-width:600px){.table-pagination{padding:12px 16px;flex-direction:column;align-items:stretch}.table-pagination>div button{flex:1}}
+
+
+/* Market potential score in the main item table */
+.potential-filter { flex:0 0 auto; border:1px solid #405875; background:#101a27; color:#b8d4ff; border-radius:8px; padding:9px 12px; font-size:11px; font-weight:600; cursor:pointer; }
+.potential-filter.active { background:#1b3550; border-color:#79aee8; color:#e4f1ff; }
+.potential-cell { min-width:105px; }
+.potential-cell strong,.potential-cell small { display:block; }
+.potential-cell strong { font-size:12px; font-weight:700; }
+.potential-cell small { margin-top:3px; color:#8495aa; font-size:9px; }
+.potential-high { color:#83c89b; }
+.potential-mid { color:#e2c17c; }
+.potential-low { color:#dc8d84; }
+@media (max-width:800px) { .potential-filter { width:100%; } }
