@@ -10,7 +10,7 @@ const ZONES=[{"id":1411,"name":"Durotar","rect":[238.61,290.63,356.66,369.33]},{
 const zonePosition=(name:string)=>{const zone=ZONES.find(z=>z.name===name);if(!zone)return null;const [left,top,right,bottom]=zone.rect;return {x:((left+right)/2)/1002*100,y:((top+bottom)/2)/668*100};};
 
 export default function FarmRouteMap({spots,routeIds,selectedZone,onSelectZone}:Props){
-  const markers=useMemo(()=>{const grouped=new Map<string,FarmSpot[]>();for(const spot of spots){for(const zone of (spot.zones?.length?spot.zones:[spot.zone])){if(!zonePosition(zone))continue;const rows=grouped.get(zone)||[];if(!rows.some(row=>row.id===spot.id))rows.push(spot);grouped.set(zone,rows);}}return [...grouped.entries()].map(([zone,zoneSpots])=>({zone,spots:zoneSpots,pos:zonePosition(zone)!}));},[spots]);
+  const markers=useMemo(()=>{const grouped=new Map<string,FarmSpot[]>();for(const spot of spots){for(const zone of (spot.zones?.length?spot.zones:[spot.zone])){if(!zonePosition(zone))continue;const rows=grouped.get(zone)||[];if(!rows.some(row=>row.id===spot.id))rows.push(spot);grouped.set(zone,rows);}}return Array.from(grouped.entries()).map(([zone,zoneSpots])=>({zone,spots:zoneSpots,pos:zonePosition(zone)!}));},[spots]);
   const route=useMemo(()=>routeIds.map(id=>spots.find(spot=>spot.id===id)).filter((spot):spot is FarmSpot=>!!spot).map(spot=>({spot,zone:(spot.zones?.find(name=>zonePosition(name))||spot.zone),pos:zonePosition(spot.zones?.find(name=>zonePosition(name))||spot.zone)})).filter((row):row is {spot:FarmSpot;zone:string;pos:{x:number;y:number}}=>!!row.pos),[routeIds,spots]);
   const line=route.map(row=>row.pos.x+","+row.pos.y).join(" ");
   return <div className="mantik-world-map">
