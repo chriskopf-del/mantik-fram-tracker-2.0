@@ -72,7 +72,7 @@ export async function GET(request: Request) {
     }
 
     const combined: Snapshot[] = [];
-    for (const group of groups.values()) {
+    Array.from(groups.values()).forEach(group => {
       const prices = group
         .map(row => Number(row.market_price))
         .filter(price => Number.isFinite(price) && price > 0)
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
         ? prices[middle]
         : (prices[middle - 1] + prices[middle]) / 2;
       combined.push({ ...group[0], market_price });
-    }
+    });
 
     return NextResponse.json({
       snapshots: combined.sort((a, b) =>
