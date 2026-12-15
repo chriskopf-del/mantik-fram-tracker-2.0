@@ -5,7 +5,7 @@ import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, Cir
 import MarketInsights from "./components/MarketInsights";
 
 type Market = "pve" | "pvp";
-type Faction = "all" | "alliance" | "horde" | "neutral";
+type Faction = "alliance" | "horde";
 type MarketItem = {
   id: number; variantKey?: string; suffix?: string; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
@@ -58,7 +58,7 @@ const scanTime = (stamp: number) => stamp
 
 export default function Home() {
   const [market, setMarket] = useState<Market>("pve");
-  const [faction, setFaction] = useState<Faction>("all");
+  const [faction, setFaction] = useState<Faction>("horde");
   const [query, setQuery] = useState("");
   const [tablePage, setTablePage] = useState(0);
   const pageSize = 100;
@@ -201,9 +201,9 @@ export default function Home() {
           <button className={market === "pvp" ? "active" : ""} onClick={() => setMarket("pvp")}>EU PvP</button>
         </div>
         <div className="faction-switch" role="group" aria-label="Auction house faction">
-          {(["all", "alliance", "horde", "neutral"] as Faction[]).map((value) => (
+          {(["horde", "alliance"] as Faction[]).map((value) => (
             <button key={value} className={faction === value ? "selected" : ""} onClick={() => setFaction(value)}>
-              {value === "all" ? "Alle" : value === "alliance" ? "Allianz" : value === "horde" ? "Horde" : "Neutral"}
+              {value === "alliance" ? "Allianz" : "Horde"}
             </button>
           ))}
         </div>
