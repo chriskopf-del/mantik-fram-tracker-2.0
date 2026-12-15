@@ -151,6 +151,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
+  const feeRate=Math.max(0,Math.min(100,Number(auctionFeePercent)||0))/100;
   const opportunityNow=Date.now();
   const opportunityEligibleItems=items.filter(item=>item.marketPrice>=10000&&item.minPrice>0&&offerCount(item)>=3&&item.soldPerDay>=1);
   const opportunityHistoryStats=opportunityEligibleItems.map(item=>{
@@ -264,7 +265,6 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const craftMaterialsCost=craftMaterialRows.reduce((sum,row)=>sum+row.cost,0)*craftCount;
   const craftOutputMarketPrice=craftOutput?.marketPrice||((Number(craftOutputPrice)||0)*10000);
   const craftGross=craftOutputMarketPrice*craftCount;
-  const feeRate=Math.max(0,Math.min(100,Number(auctionFeePercent)||0))/100;
   const craftAuctionFee=craftGross*feeRate;
   const craftNet=craftGross-craftAuctionFee-craftMaterialsCost;
   const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
