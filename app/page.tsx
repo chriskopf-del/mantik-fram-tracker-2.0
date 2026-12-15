@@ -41,7 +41,7 @@ const historicalPriceForItem = (history: PriceHistory, item: MarketItem, days: n
 const historicalChangeForItem = (history: PriceHistory, item: MarketItem, now: number) =>
   item.variantKey ? null : historicalChange(history, item, now);
 const historicalStatusForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
-  item.variantKey ? "Varianten-Historie nicht getrennt" : historicalStatus(history, item.id, days, now);
+  item.variantKey ? "—" : historicalStatus(history, item.id, days, now);
 const historicalStatus = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const points = history[itemId] || [];
   if (!points.length) return "Noch keine Daten";
