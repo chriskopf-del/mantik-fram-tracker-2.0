@@ -86,7 +86,7 @@ export async function GET(request: Request) {
     // Keep at most one observation per item and four-hour window. The UI
     // needs 24h/3d/7d/30d reference points, not every hourly duplicate.
     const buckets = new Map<string, Snapshot>();
-    for (const snapshot of combined.values()) {
+    for (const snapshot of Array.from(combined.values())) {
       const bucket = Math.floor(new Date(snapshot.captured_at).getTime() / (4 * 60 * 60 * 1000));
       buckets.set(String(snapshot.item_id) + "|" + bucket, snapshot);
     }
