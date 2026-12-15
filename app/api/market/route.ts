@@ -59,7 +59,7 @@ export async function GET(request: Request) {
       )
     })));
 
-    const byItem = new Map<number, Record<string, any>>();
+    const byItem = new Map<string, Record<string, any>>();
     for (const entry of responses) {
       const indexes: Record<string, number> = {};
       entry.data.fields.forEach((field, index) => { indexes[field] = index; });
@@ -73,13 +73,23 @@ export async function GET(request: Request) {
 
       for (const row of entry.data.rows) {
         const id = Number(row[indexes.id]);
-        if (!Number.isFinite(id)) continue;
+        if (!Number.isInteger(id) || id <= 0) continue;
 
+        // Umbral returns separate rows for suffix/bonus variants of the same item ID.
+        // Never merge these into one price: they are different auction products.
+        const bkey = indexes.bkey === undefined ? "" : String(row[indexes.bkey] || "");
+        const suffix = indexes.sfx === undefined ? "" : String(row[indexes.sfx] || "");
+        const variantKey = bkey + "|" + suffix;
+        const mapKey = id + "|" + variantKey;
+        const baseName = String(row[indexes.name] || "Unbekanntes Item");
+        const displayName = suffix && !baseName.endsWith(suffix) ? baseName + " " + suffix : baseName;
         const minPrice = Number(row[indexes.minp] || 0);
         const marketPrice = Number(row[indexes.mkt] || 0);
         const item = {
           id,
-          name: String(row[indexes.name] || "Unbekanntes Item"),
+          variantKey,
+          suffix,
+          name: displayName,
           nameEn: englishNames.get(id) || "",
           quality: Number(row[indexes.q] || 0),
           icon: String(row[indexes.icon] || ""),
@@ -95,9 +105,9 @@ export async function GET(request: Request) {
           }
         };
 
-        const previous = byItem.get(id);
+        const previous = byItem.get(mapKey);
         if (!previous) {
-          byItem.set(id, item);
+          byItem.set(mapKey, item);
         } else {
           // Aggregate each displayed metric independently across the three faction houses:
           // minPrice is the lowest listing and marketPrice is the lowest market valuation.
