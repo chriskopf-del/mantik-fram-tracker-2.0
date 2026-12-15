@@ -5,9 +5,9 @@ import { Search, ArrowUpDown, RefreshCw, TrendingUp, Coins, Package, Swords, Cir
 import MarketInsights from "./components/MarketInsights";
 
 type Market = "pve" | "pvp";
-type Faction = "all" | "alliance" | "horde" | "neutral";
+type Faction = "alliance" | "horde";
 type MarketItem = {
-  id: number; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
+  id: number; variantKey?: string; suffix?: string; name: string; quality: number; icon: string; minPrice: number; marketPrice: number;
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
 };
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
@@ -17,18 +17,31 @@ type PriceHistory = Record<number, PriceSnapshot[]>;
 const gold = (copper: number) => copper > 0
   ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
   : "—";
-const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) <= 500;
+const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) < 500;
 const historicalPrice = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
-  const candidates = (history[itemId] || []).filter(point => Math.abs(point.at - target) <= tolerance);
-  return candidates.length ? candidates.reduce((best, point) => Math.abs(point.at-target) < Math.abs(best.at-target) ? point : best).price : null;
+  const tolerance = (days === 1 ? 8 : days === 3 ? 12 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  const candidates = (history[itemId] || [])
+    .filter(point => point.price > 0 && Number.isFinite(point.price) && Math.abs(point.at - target) <= tolerance)
+    .sort((a, b) => Math.abs(a.at - target) - Math.abs(b.at - target))
+    .slice(0, 3)
+    .map(point => point.price)
+    .sort((a, b) => a - b);
+  if (!candidates.length) return null;
+  const middle = Math.floor(candidates.length / 2);
+  return candidates.length % 2 ? candidates[middle] : (candidates[middle - 1] + candidates[middle]) / 2;
 };
 const historicalChange = (history: PriceHistory, item: MarketItem, now: number) => {
   const previous = historicalPrice(history, item.id, 1, now);
   if (previous === null || previous <= 0 || item.marketPrice <= 0) return null;
   return ((item.marketPrice - previous) / previous) * 100;
 };
+const historicalPriceForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
+  item.variantKey ? null : historicalPrice(history, item.id, days, now);
+const historicalChangeForItem = (history: PriceHistory, item: MarketItem, now: number) =>
+  item.variantKey ? null : historicalChange(history, item, now);
+const historicalStatusForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
+  item.variantKey ? "Varianten-Historie nicht getrennt" : historicalStatus(history, item.id, days, now);
 const historicalStatus = (history: PriceHistory, itemId: number, days: number, now: number) => {
   const points = history[itemId] || [];
   if (!points.length) return "Noch keine Daten";
@@ -45,8 +58,10 @@ const scanTime = (stamp: number) => stamp
 
 export default function Home() {
   const [market, setMarket] = useState<Market>("pve");
-  const [faction, setFaction] = useState<Faction>("all");
+  const [faction, setFaction] = useState<Faction>("horde");
   const [query, setQuery] = useState("");
+  const [tablePage, setTablePage] = useState(0);
+  const pageSize = 100;
   const [sort, setSort] = useState("market");
   const [view, setView] = useState<"market" | "ranking">("market");
   const [itemType, setItemType] = useState<"all" | "items" | "recipes">("all");
@@ -57,6 +72,8 @@ export default function Home() {
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   const [priceHistory, setPriceHistory] = useState<PriceHistory>({});
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historySnapshotCount, setHistorySnapshotCount] = useState(0);
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
@@ -67,15 +84,18 @@ export default function Home() {
         return;
       }
       setHistoryLoading(true);
+      setHistoryError("");
+      setHistorySnapshotCount(0);
       const next: PriceHistory = {};
-      const ids = data.items.map(item => item.id);
+      // Load history only for the 300 highest-value base items. Fetching every
+      // market item (40k+) caused dozens of large Supabase requests on each visit.
+      const ids = Array.from(new Set(data.items.filter(item => !item.variantKey).slice(0, 300).map(item => item.id)));
       try {
-        for (let start = 0; start < ids.length; start += 250) {
-          const batch = ids.slice(start, start + 250);
-          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + batch.join(","));
-          if (!response.ok) throw new Error("Preishistorie konnte nicht geladen werden.");
-          const result = await response.json() as { snapshots: { item_id: number; market_price: number; captured_at: string }[] };
-          for (const row of result.snapshots || []) {
+        if (ids.length) {
+          const response = await fetch("/api/price-history?realm=" + market + "&faction=" + faction + "&ids=" + ids.join(","));
+          const payload = await response.json() as { snapshots?: { item_id: number; market_price: number; captured_at: string }[]; error?: string; detail?: string };
+          if (!response.ok) throw new Error(payload.detail || payload.error || "Preishistorie konnte nicht geladen werden.");
+          for (const row of payload.snapshots || []) {
             const itemId = Number(row.item_id);
             const at = new Date(row.captured_at).getTime();
             const price = Number(row.market_price);
@@ -83,9 +103,17 @@ export default function Home() {
             (next[itemId] ||= []).push({ at, price });
           }
         }
-        if (active) setPriceHistory(next);
-      } catch {
-        if (active) setPriceHistory({});
+        const count = Object.values(next).reduce((sum, points) => sum + points.length, 0);
+        if (active) {
+          setPriceHistory(next);
+          setHistorySnapshotCount(count);
+          if (count === 0) setHistoryError("Supabase hat für diese Markt-Auswahl keine passenden Snapshots zurückgegeben.");
+        }
+      } catch (err) {
+        if (active) {
+          setPriceHistory({});
+          setHistoryError(err instanceof Error ? err.message : "Historische Preise konnten nicht geladen werden.");
+        }
       } finally {
         if (active) setHistoryLoading(false);
       }
@@ -135,6 +163,9 @@ export default function Home() {
     );
   }, [data, query, sort, view, itemType]);
 
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const visibleItems = items.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
+  useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
 
@@ -170,9 +201,9 @@ export default function Home() {
           <button className={market === "pvp" ? "active" : ""} onClick={() => setMarket("pvp")}>EU PvP</button>
         </div>
         <div className="faction-switch" role="group" aria-label="Auction house faction">
-          {(["all", "alliance", "horde", "neutral"] as Faction[]).map((value) => (
+          {(["horde", "alliance"] as Faction[]).map((value) => (
             <button key={value} className={faction === value ? "selected" : ""} onClick={() => setFaction(value)}>
-              {value === "all" ? "Alle" : value === "alliance" ? "Allianz" : value === "horde" ? "Horde" : "Neutral"}
+              {value === "alliance" ? "Allianz" : "Horde"}
             </button>
           ))}
         </div>
@@ -184,7 +215,7 @@ export default function Home() {
 
       <section className="stats-grid">
         <article className="stat-card"><div className="stat-icon gold"><Coins size={18} /></div><div><span>TOP ITEM MARKTWERT</span><strong>{loading ? "…" : gold(best?.marketPrice || 0)}</strong><small>{best?.name || "Höchster Marktwert"}</small></div></article>
-        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && hasReliableTrend(best) && best.change24h !== 0 ? (best.change24h > 0 ? "+" : "") + best.change24h.toLocaleString("de-DE") + "%" : "—"}</strong><small>24h beim Top-Item</small></div></article>
+        <article className="stat-card"><div className="stat-icon blue"><TrendingUp size={18} /></div><div><span>PREIS-TREND</span><strong>{best && historicalChangeForItem(priceHistory, best, Date.now()) !== null && historicalChangeForItem(priceHistory, best, Date.now()) !== 0 ? ((historicalChangeForItem(priceHistory, best, Date.now()) as number) > 0 ? "+" : "") + (historicalChangeForItem(priceHistory, best, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%" : "—"}</strong><small>24h aus unseren Supabase-Snapshots</small></div></article>
         <article className="stat-card"><div className="stat-icon purple"><Package size={18} /></div><div><span>ITEMS IM MARKT</span><strong>{loading ? "…" : (data?.items.length || 0).toLocaleString("de-DE")}</strong><small>Unterschiedliche Items</small></div></article>
         <article className="stat-card"><div className="stat-icon red"><Swords size={18} /></div><div><span>ANGEBOTE</span><strong>{loading ? "…" : listingCount.toLocaleString("de-DE")}</strong><small>Auktionen im Markt</small></div></article>
       </section>
@@ -194,6 +225,8 @@ export default function Home() {
           <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise aus der gemeinsamen Preisdatenbank."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
+        {historyError && <div className="error-banner">Historie: {historyError}</div>}
+        {!historyError && !historyLoading && historySnapshotCount > 0 && <div className="table-footer"><span>{historySnapshotCount.toLocaleString("de-DE")} historische Preispunkte aus Supabase geladen.</span></div>}
         <div className="view-tabs" role="group" aria-label="Ansicht">
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
           <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Handelswert-Ranking</button>
@@ -216,16 +249,16 @@ export default function Home() {
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
+            <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 3D</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
+              {visibleItems.map((item, visibleIndex) => (
+                <tr key={item.id + "|" + (item.variantKey || "")}>
+                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{tablePage * pageSize + visibleIndex + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 1, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 1, Date.now())}</span>}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 7, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 7, Date.now())}</span>}</td>
-                  <td className="historical-price-cell">{historicalPrice(priceHistory, item.id, 30, Date.now()) !== null ? gold(historicalPrice(priceHistory, item.id, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatus(priceHistory, item.id, 30, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 3, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 7, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 7, Date.now())}</span>}</td>
+                  <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 30, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 30, Date.now())}</span>}</td>
                   <td className={historicalChange(priceHistory, item, Date.now()) === null || historicalChange(priceHistory, item, Date.now()) === 0 ? "muted" : (historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "trend-up" : "trend-down"}>{historicalChange(priceHistory, item, Date.now()) === null ? "—" : ((historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, item, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
@@ -235,6 +268,13 @@ export default function Home() {
               {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state">Keine Items gefunden.</td></tr>}
             </tbody>
           </table>
+        </div>
+        <div className="table-pagination">
+          <span>{items.length.toLocaleString("de-DE")} Items · Seite {tablePage + 1} von {pageCount} · jeweils {pageSize} Einträge</span>
+          <div>
+            <button type="button" onClick={() => setTablePage(value => Math.max(0, value - 1))} disabled={tablePage === 0}>Zurück</button>
+            <button type="button" onClick={() => setTablePage(value => Math.min(pageCount - 1, value + 1))} disabled={tablePage >= pageCount - 1}>Weiter</button>
+          </div>
         </div>
         <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
       </section>

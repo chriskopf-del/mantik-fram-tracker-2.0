@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
 import FarmRouteMap from "./FarmRouteMap";
+import FarmLoopPanel from "./FarmLoopPanel";
 import recipeData from "../data/recipes.json";
 
 type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:string; materials:{id:number;name:string;quantity:number}[]; source:string };
@@ -55,7 +56,9 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [mapZone,setMapZone]=useState("Azshara");
   const [mapResourceFilter,setMapResourceFilter]=useState("all");
   const [mapRouteIds,setMapRouteIds]=useState<string[]>([]);
-  const [expandedSpot,setExpandedSpot]=useState("");
+  const [expandedSpots,setExpandedSpots]=useState<string[]>([]);
+  const toggleExpandedSpot=(id:string)=>setExpandedSpots(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id]);
+  const isSpotExpanded=(id:string)=>expandedSpots.includes(id);
   const [farmFavorites,setFarmFavorites]=useState<string[]>([]);
   const [farmKillsPerHour,setFarmKillsPerHour]=useState("100");
   const [farmRunName,setFarmRunName]=useState("");
@@ -148,6 +151,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const movers=[...items].filter(i=>hasReliableTrend(i)&&i.change24h!==0).sort((a,b)=>b.change24h-a.change24h);
   const rising=movers.slice(0,8),falling=[...movers].sort((a,b)=>a.change24h-b.change24h).slice(0,8);
   const favoriteItems=items.filter(i=>favorites.includes(i.id));
+  const feeRate=Math.max(0,Math.min(100,Number(auctionFeePercent)||0))/100;
   const opportunityNow=Date.now();
   const opportunityEligibleItems=items.filter(item=>item.marketPrice>=10000&&item.minPrice>0&&offerCount(item)>=3&&item.soldPerDay>=1);
   const opportunityHistoryStats=opportunityEligibleItems.map(item=>{
@@ -261,7 +265,6 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const craftMaterialsCost=craftMaterialRows.reduce((sum,row)=>sum+row.cost,0)*craftCount;
   const craftOutputMarketPrice=craftOutput?.marketPrice||((Number(craftOutputPrice)||0)*10000);
   const craftGross=craftOutputMarketPrice*craftCount;
-  const feeRate=Math.max(0,Math.min(100,Number(auctionFeePercent)||0))/100;
   const craftAuctionFee=craftGross*feeRate;
   const craftNet=craftGross-craftAuctionFee-craftMaterialsCost;
   const craftReady=!!craftOutputId&&craftOutputMarketPrice>0&&craftMaterialRows.length>0&&craftMaterialRows.every(row=>!!row.item&&row.quantity>0);
@@ -323,7 +326,7 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const addFarmRun=()=>{const gold=Number(farmRunGold)*10000;const minutes=Number(farmRunMinutes);if(!farmRunName.trim()||!Number.isFinite(gold)||gold<=0||!Number.isFinite(minutes)||minutes<=0)return;setFarmRuns(old=>[{id:crypto.randomUUID(),name:farmRunName.trim(),gold,minutes,recordedAt:Date.now()},...old].slice(0,100));setFarmRunName("");setFarmRunGold("");setFarmRunMinutes("60");};
   const measuredFarmRanking=farmRuns.map(run=>({...run,goldPerHour:run.gold/run.minutes*60})).sort((a,b)=>b.goldPerHour-a.goldPerHour);
   const toggleFavorite=(id:number)=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmdb","Farmspot-Datenbank"],["potential","Farm Ranking"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
+  const tabs=[["assistant","Gold-Assistent"],["history","Preisentwicklung"],["movers","Marktbewegung"],["opportunities","Marktchancen"],["crafting","Crafting-Rechner"],["watch","Favoriten & Alarme"],["farmmap","Farmkarte"],["farmloop","Farm Loop"],["farmdb","Farmspot-Datenbank"],["potential","Farm Ranking"],["farms","Farmspot-Rechner"],["drops","Drop-Datenbank"]] as const;
 
   return <details className="tools-card">
     <summary className="tools-summary">
@@ -492,11 +495,11 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
 
 
     {tab==="farmmap"&&<div className="tool-content">
-      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Eigene interaktive Karte mit Farmspot-Markern und deiner Route direkt im Tracker – ohne externes Kartenfenster.</p></div><span className="farmmap-native-tag">LIVE FARMKARTE</span></div>
-      <FarmRouteMap spots={farmSpots} routeIds={mapRouteIds} onToggleRoute={id=>setMapRouteIds(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id])} selectedZone={mapZone} onSelectZone={setMapZone} />
+      <div className="farmdb-intro"><div><h3><MapPin size={17}/> Azeroth-Karte · WoW Forever</h3><p>Ein Punkt steht für ein Gebiet, die Zahl zeigt dort hinterlegte Farmspots. Klick wählt das Gebiet aus; zur Route fügst du einen Spot anschließend bewusst über „Route +“ hinzu.</p></div><span className="farmmap-native-tag">LIVE FARMKARTE</span></div>
+      <FarmRouteMap spots={farmSpots} routeIds={mapRouteIds} selectedZone={mapZone} onSelectZone={setMapZone} />
       <div className="farmdb-intro farmmap-native-heading"><div><h3><MapPin size={17}/> Deine Farmspots & Live-Marktpreise</h3><p>Gebiet auswählen, hinterlegte Farmspots und Drops mit den aktuellen Preisen deines Realms vergleichen.</p></div></div>
       <section className="farmmap-tools-panel">
-        <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmspot-Marker</strong><small>Gebietsmarker aus deinen hinterlegten Farmdaten – keine exakten Spawnpunkte.</small></div><span>{mapContinentSpots.length} Spots auf diesem Kontinent</span></div>
+        <div className="farmmap-tools-title"><div><strong><MapPin size={14}/> Farmspot-Marker</strong><small>Ein Marker pro Gebiet. Die Zahl zeigt, wie viele Farmspots dort hinterlegt sind; die Position markiert nur die Gebietsmitte.</small></div><span>{mapContinentSpots.length} Spots auf diesem Kontinent</span></div>
         <div className="farmmap-marker-list">{mapContinentMarkers.map((marker,index)=><button key={marker.spot.id+"-"+marker.zone} className={"farmmap-marker "+(mapZone===marker.zone?"active":"")} onClick={()=>setMapZone(marker.zone)}><span className="farmmap-marker-pin">{index+1}</span><span><b>{marker.zone}</b><small>{marker.spot.kind==="gather"?"Sammeln":marker.spot.kind==="skin"?"Kürschnern":"Mob-Farm"} · {marker.spot.mobs.map(mob=>mob.name).join(", ")}</small></span></button>)}</div>
       </section>
       <section className="farmmap-tools-panel">
@@ -527,6 +530,8 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
       <p className="tool-note">Marktpreise beziehen sich auf den aktuell gewählten Realm und die Fraktion. Dropchancen sind Umbral-Schätzungen. Ein fehlender Preis bedeutet, dass kein passendes Item in den geladenen Marktdaten gefunden wurde. Die Routenmarker sitzen in der Mitte der jeweiligen Gebietsfläche auf der Weltkarte, nicht an verifizierten Mob-Spawns. Die Linie zeigt die Reihenfolge der Gebiete, keine exakte Laufroute.</p>
     </div>}
 
+    {tab==="farmloop"&&<div className="tool-content"><FarmLoopPanel items={items}/></div>}
+
     {tab==="farmdb"&&<div className="tool-content">
       <div className="farmdb-intro"><div><h3><MapPin size={17}/> Farmspot-Datenbank · WoW Forever</h3><p>{farmSpots.length} konkrete Farmspots mit Mob-Leveln und Dropchancen. Werte stammen aus der aktuellen Umbral-Auswertung und sind Schätzungen, keine garantierten Loot-Raten.</p></div><a href="https://umbralmarket.com/forever/gold/farming-spots" target="_blank" rel="noreferrer">Vollständige Gebietsliste ↗</a></div>
       <div className="farmdb-filters">
@@ -536,13 +541,13 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
         <select value={farmProfession} onChange={e=>setFarmProfession(e.target.value)}><option value="all">Alle Berufe</option><option value="Herbalism">Kräuterkunde</option><option value="Mining">Bergbau</option><option value="Skinning">Kürschnerei</option></select>
         <select value={farmAreaFilter} onChange={e=>setFarmAreaFilter(e.target.value)}><option value="">Alle Gebiete</option><option value="__favorites__">Meine Farmfavoriten</option>{farmAreas.filter(a=>a.type==="zone").map(a=><option key={a.id} value={a.name}>{a.name}</option>)}</select>
       </div>
-      <div className="farmdb-count">{visibleFarmSpots.length} von {farmSpots.length} Farmspots angezeigt</div> <button className="farmdb-favorites-filter" onClick={()=>setFarmAreaFilter(old=>old==="__favorites__"?"":"__favorites__")}>Favoriten: {farmFavorites.length}</button><div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className={"farmdb-card "+(expandedSpot===spot.id?"expanded":"")} key={spot.id}>
-        <div className="farmdb-card-top"><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={15} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4><button type="button" className="farmdb-title-button" aria-expanded={expandedSpot===spot.id} onClick={()=>setExpandedSpot(old=>old===spot.id?"":spot.id)}>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</button></h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
+      <div className="farmdb-count">{visibleFarmSpots.length} von {farmSpots.length} Farmspots angezeigt</div> <button className="farmdb-favorites-filter" onClick={()=>setFarmAreaFilter(old=>old==="__favorites__"?"":"__favorites__")}>Favoriten: {farmFavorites.length}</button><div className="farmdb-grid">{visibleFarmSpots.map(spot=><article className={"farmdb-card "+(isSpotExpanded(spot.id)?"expanded":"")} key={spot.id}>
+        <div className="farmdb-card-top"><button className={"farm-favorite "+(farmFavorites.includes(spot.id)?"active":"")} onClick={()=>toggleFarmFavorite(spot.id)} aria-label="Farmspot-Favorit umschalten"><Star size={15} fill={farmFavorites.includes(spot.id)?"currentColor":"none"}/></button><div><span className="farmdb-zone"><MapPin size={12}/>{spot.zone}</span><h4><button type="button" className="farmdb-title-button" aria-expanded={isSpotExpanded(spot.id)} onClick={()=>toggleExpandedSpot(spot.id)}>{spot.mobs.length===1?spot.mobs[0].name:spot.kind==="gather"?spot.mobs[0].name:spot.zone}</button></h4><small>{spot.continent} · {spot.minLevel===300?"Berufsfertigkeit 300":"Level "+spot.minLevel+"–"+spot.maxLevel}</small></div><span className="farmdb-kind">{spot.kind==="mob"?"Mob-Farm":spot.kind==="gather"?"Sammeln":"Kürschnern"}</span></div>
         {spot.profession&&<div className="farmdb-profession">{spot.profession}{spot.skill?" · Skill "+spot.skill:""}{spot.spawnPoints?" · "+spot.spawnPoints.toLocaleString("de-DE")+" Spawnpunkte":""}</div>}
-        {(expandedSpot===spot.id?spot.mobs:spot.mobs.slice(0,1)).map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=items.find(i=>matchesItemName(i,drop.item));return <div className="farmdb-drop" key={drop.item}><span>{live?.url?<a href={live.url} target="_blank" rel="noreferrer">{drop.item}</a>:drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
+        {(isSpotExpanded(spot.id)?spot.mobs:spot.mobs.slice(0,1)).map(mob=><div className="farmdb-mob" key={mob.name}><strong>{mob.name} <small>Lv. {mob.minLevel}{mob.maxLevel!==mob.minLevel?"–"+mob.maxLevel:""}</small></strong><div className="farmdb-drops">{mob.drops.map(drop=>{const live=items.find(i=>matchesItemName(i,drop.item));return <div className="farmdb-drop" key={drop.item}><span>{live?.url?<a href={live.url} target="_blank" rel="noreferrer">{drop.item}</a>:drop.item}{drop.quantity&&drop.quantity!==1?" ×"+drop.quantity:""}</span><span>{drop.chance.toLocaleString("de-DE",{maximumFractionDigits:1})}%{live?.marketPrice?" · "+fmt(live.marketPrice):""}</span></div>;})}</div></div>)}
         {spot.zones&&<p className="farmdb-zones">Gebiete: {spot.zones.join(" · ")}</p>}
         {spot.note&&<p className="farmdb-note">{spot.note}</p>}
-        <button type="button" className="farmdb-expand" aria-expanded={expandedSpot===spot.id} onClick={()=>setExpandedSpot(old=>old===spot.id?"":spot.id)}>{expandedSpot===spot.id?"Details schließen":"Alle Mobs & Drops anzeigen"} <ChevronDown size={13}/></button>
+        <button type="button" className="farmdb-expand" aria-expanded={isSpotExpanded(spot.id)} onClick={()=>toggleExpandedSpot(spot.id)}>{isSpotExpanded(spot.id)?"Details schließen":`Alle ${spot.mobs.length} Mobs & Drops anzeigen`} <ChevronDown size={13}/></button>
         <div className="farmdb-source"><span>{spot.evidence}</span><a href={spot.source} target="_blank" rel="noreferrer">{spot.sourceLabel} ↗</a></div>
       </article>)}</div>
       {!visibleFarmSpots.length&&<div className="tool-empty"><MapPin size={24}/><strong>Keine passenden Farmspots</strong><span>Ändere Suche oder Filter.</span></div>}

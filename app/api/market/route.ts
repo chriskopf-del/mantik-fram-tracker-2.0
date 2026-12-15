@@ -20,7 +20,9 @@ type ApiItems = {
 async function getJson<T>(url: string, forceRefresh = false): Promise<T> {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, "Accept": "application/json" },
-    cache: "no-store" as const
+    // Reuse Umbral's response for five minutes instead of downloading all
+    // realm/faction/localization payloads on every page visit.
+    next: { revalidate: forceRefresh ? 0 : 300 }
   });
   if (!response.ok) throw new Error("Umbral Market returned HTTP " + response.status);
   return response.json() as Promise<T>;
@@ -41,6 +43,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Für diesen Realm wurde kein Auktionshaus gefunden." }, { status: 404, headers: { "Cache-Control": "no-store, max-age=0" } });
     }
 
+    // Umbral Market's live endpoint exposes the combined "all" view by aggregating
+    // the three faction houses. Keep this behavior: requesting faction=all directly
+    // is not supported consistently by the live endpoint.
     const factions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
     const responses = await Promise.all(factions.map(async (houseFaction) => ({
       houseFaction,
@@ -48,36 +53,34 @@ export async function GET(request: Request) {
         API + "/items?region=eu&set=" + encodeURIComponent(marketSet.set) +
         "&faction=" + houseFaction + "&loc=de",
         forceRefresh
-      ),
-      englishData: await getJson<ApiItems>(
-        API + "/items?region=eu&set=" + encodeURIComponent(marketSet.set) +
-        "&faction=" + houseFaction + "&loc=en",
-        forceRefresh
       )
     })));
 
-    const byItem = new Map<number, Record<string, any>>();
+    const byItem = new Map<string, Record<string, any>>();
     for (const entry of responses) {
       const indexes: Record<string, number> = {};
       entry.data.fields.forEach((field, index) => { indexes[field] = index; });
-      const englishIndexes: Record<string, number> = {};
-      entry.englishData.fields.forEach((field, index) => { englishIndexes[field] = index; });
-      const englishNames = new Map<number, string>();
-      for (const englishRow of entry.englishData.rows) {
-        const englishId = Number(englishRow[englishIndexes.id]);
-        if (Number.isFinite(englishId)) englishNames.set(englishId, String(englishRow[englishIndexes.name] || ""));
-      }
-
       for (const row of entry.data.rows) {
         const id = Number(row[indexes.id]);
-        if (!Number.isFinite(id)) continue;
+        if (!Number.isInteger(id) || id <= 0) continue;
 
+        // Umbral returns separate rows for suffix/bonus variants of the same item ID.
+        // Never merge these into one price: they are different auction products.
+        const bkey = indexes.bkey === undefined ? "" : String(row[indexes.bkey] || "");
+        const suffix = indexes.sfx === undefined ? "" : String(row[indexes.sfx] || "");
+        const hasVariant = Boolean(bkey || suffix);
+        const variantKey = hasVariant ? bkey + "|" + suffix : undefined;
+        const mapKey = hasVariant ? id + "|" + variantKey : String(id);
+        const baseName = String(row[indexes.name] || "Unbekanntes Item");
+        const displayName = suffix && !baseName.endsWith(suffix) ? baseName + " " + suffix : baseName;
         const minPrice = Number(row[indexes.minp] || 0);
         const marketPrice = Number(row[indexes.mkt] || 0);
         const item = {
           id,
-          name: String(row[indexes.name] || "Unbekanntes Item"),
-          nameEn: englishNames.get(id) || "",
+          ...(variantKey ? { variantKey } : {}),
+          ...(suffix ? { suffix } : {}),
+          name: displayName,
+          nameEn: indexes.name_en === undefined ? "" : String(row[indexes.name_en] || ""),
           quality: Number(row[indexes.q] || 0),
           icon: String(row[indexes.icon] || ""),
           minPrice,
@@ -92,14 +95,15 @@ export async function GET(request: Request) {
           }
         };
 
-        const previous = byItem.get(id);
+        const previous = byItem.get(mapKey);
         if (!previous) {
-          byItem.set(id, item);
+          byItem.set(mapKey, item);
         } else {
-          // Keep the displayed low price and market value from the SAME auction house.
-          // Market value is calculated per house, so independent minima can be misleading.
-          if (minPrice > 0 && (previous.minPrice <= 0 || minPrice < previous.minPrice)) {
-            previous.minPrice = minPrice;
+          // Aggregate each displayed metric independently across the three faction houses:
+          // minPrice is the lowest listing and marketPrice is the lowest market valuation.
+          if (minPrice > 0 && (previous.minPrice <= 0 || minPrice < previous.minPrice)) previous.minPrice = minPrice;
+          // Match the combined historical series: lowest market value across factions.
+          if (marketPrice > 0 && (previous.marketPrice <= 0 || marketPrice < previous.marketPrice)) {
             previous.marketPrice = marketPrice;
             previous.change24h = item.change24h;
           }

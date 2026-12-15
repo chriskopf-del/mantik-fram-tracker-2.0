@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 
 type MarketItem = {
   id: number;
+  variantKey?: string;
   name: string;
   marketPrice: number;
   minPrice: number;
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
     for (const result of marketResults) {
       const capturedAt = new Date().toISOString();
       const rows = result.items
-        .filter(item => Number.isFinite(item.id) && item.marketPrice > 0)
+        .filter(item => Number.isFinite(item.id) && !item.variantKey && item.marketPrice > 0)
         .map(item => ({
           item_id: item.id,
           item_name: item.name,

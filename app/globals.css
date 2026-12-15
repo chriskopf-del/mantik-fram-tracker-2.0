@@ -490,3 +490,5 @@ footer span:first-child,footer a { color:#9fc4ff; }
   .assistant-farm-candidate { grid-template-columns:27px minmax(0,1fr); }
   .assistant-farm-candidate-value { grid-column:2; align-items:flex-start; }
 }
+
+.table-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 25px;border-top:1px solid var(--line);color:var(--muted);font:10px 'DM Mono',monospace}.table-pagination>div{display:flex;gap:7px}.table-pagination button{border:1px solid var(--line);border-radius:6px;background:#0d1117;color:#dce4ef;padding:8px 12px;font-size:10px;cursor:pointer}.table-pagination button:disabled{opacity:.35;cursor:not-allowed}@media(max-width:600px){.table-pagination{padding:12px 16px;flex-direction:column;align-items:stretch}.table-pagination>div button{flex:1}}

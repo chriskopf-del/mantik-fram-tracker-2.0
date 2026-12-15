@@ -40,6 +40,11 @@ async function collectHouse(realm: typeof realms[number], faction: typeof factio
 
   const rows: SnapshotRow[] = [];
   for (const row of data.rows) {
+    // The historic table currently stores item_id only, so record only the base item.
+    // Suffix/bonus variants must not be mixed into the same history series.
+    const bkey = indexes.bkey === undefined ? "" : String(row[indexes.bkey] || "");
+    const suffix = indexes.sfx === undefined ? "" : String(row[indexes.sfx] || "");
+    if (bkey || suffix) continue;
     const itemId = Number(row[indexes.id]);
     const marketPrice = Number(row[indexes.mkt] || 0);
     if (!Number.isInteger(itemId) || itemId <= 0 || !Number.isFinite(marketPrice) || marketPrice <= 0) continue;
