@@ -60,6 +60,8 @@ export default function Home() {
   const [market, setMarket] = useState<Market>("pve");
   const [faction, setFaction] = useState<Faction>("all");
   const [query, setQuery] = useState("");
+  const [tablePage, setTablePage] = useState(0);
+  const pageSize = 100;
   const [sort, setSort] = useState("market");
   const [view, setView] = useState<"market" | "ranking">("market");
   const [itemType, setItemType] = useState<"all" | "items" | "recipes">("all");
@@ -161,6 +163,9 @@ export default function Home() {
     );
   }, [data, query, sort, view, itemType]);
 
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const visibleItems = items.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
+  useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
 
@@ -246,9 +251,9 @@ export default function Home() {
           <table>
             <thead><tr><th>{view === "ranking" ? "RANG / ITEM" : "ITEM"}</th>{view === "ranking" && <th>HANDELSWERT / TAG</th>}<th>NIEDRIGSTER PREIS</th><th>MARKTWERT</th><th>PREIS VOR 24H</th><th>PREIS VOR 3D</th><th>PREIS VOR 7D</th><th>PREIS VOR 30D</th><th>24H-TREND</th><th>ANGEBOT</th><th>VERKÄUFE / TAG</th></tr></thead>
             <tbody>
-              {items.map((item) => (
+              {visibleItems.map((item, visibleIndex) => (
                 <tr key={item.id + "|" + (item.variantKey || "")}>
-                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{items.indexOf(item) + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
+                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{tablePage * pageSize + visibleIndex + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
@@ -263,6 +268,13 @@ export default function Home() {
               {!loading && !items.length && <tr><td colSpan={view === "ranking" ? 10 : 9} className="empty-state">Keine Items gefunden.</td></tr>}
             </tbody>
           </table>
+        </div>
+        <div className="table-pagination">
+          <span>{items.length.toLocaleString("de-DE")} Items · Seite {tablePage + 1} von {pageCount} · jeweils {pageSize} Einträge</span>
+          <div>
+            <button type="button" onClick={() => setTablePage(value => Math.max(0, value - 1))} disabled={tablePage === 0}>Zurück</button>
+            <button type="button" onClick={() => setTablePage(value => Math.min(pageCount - 1, value + 1))} disabled={tablePage >= pageCount - 1}>Weiter</button>
+          </div>
         </div>
         <div className="table-footer"><span>{items.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
       </section>
