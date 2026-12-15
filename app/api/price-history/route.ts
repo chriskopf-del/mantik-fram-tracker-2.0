@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     .filter(value => Number.isInteger(value) && value > 0);
 
   if (!realms.includes(realm) || !factions.includes(faction) || !ids.length || ids.length > 1000) {
-    return NextResponse.json({ error: "Ungültige Parameter. Erlaubt sind bis zu 250 Item-IDs." }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Parameter. Erlaubt sind bis zu 1.000 Item-IDs." }, { status: 400 });
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,26 +28,27 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Supabase-Umgebungsvariablen fehlen." }, { status: 500 });
   }
 
-  const filters = new URLSearchParams({
+  const baseFilters = new URLSearchParams({
     select: "item_id,market_price,captured_at",
     realm: `eq.${realm}`,
-    captured_at: `gte.${new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()}`,
+    faction: `eq.${faction}`,
     item_id: `in.(${ids.join(",")})`,
-    order: "captured_at.asc",
+    order: "captured_at.asc,item_id.asc",
   });
-  // Read only the selected faction. "all" is stored as its own snapshot stream.
-  filters.set("faction", `eq.${faction}`);
 
   try {
     const snapshots: Snapshot[] = [];
+    // Use explicit PostgREST limit/offset pagination. A stable two-column
+    // order prevents rows sharing the hourly timestamp from being skipped.
     for (let offset = 0; ; offset += 1000) {
+      const filters = new URLSearchParams(baseFilters);
+      filters.set("limit", "1000");
+      filters.set("offset", String(offset));
       const response = await fetch(`${supabaseUrl}/rest/v1/price_snapshots?${filters.toString()}`, {
         headers: {
           apikey: supabaseKey,
           Authorization: `Bearer ${supabaseKey}`,
           Accept: "application/json",
-          "Range-Unit": "items",
-          Range: `${offset}-${offset + 999}`,
         },
         cache: "no-store",
       });
@@ -67,6 +68,10 @@ export async function GET(request: Request) {
       .sort((a, b) => a.item_id - b.item_id || a.captured_at.localeCompare(b.captured_at));
 
     return NextResponse.json({
+      realm,
+      faction,
+      requested_items: ids.length,
+      returned_snapshots: sampled.length,
       snapshots: sampled,
     });
   } catch (error) {
