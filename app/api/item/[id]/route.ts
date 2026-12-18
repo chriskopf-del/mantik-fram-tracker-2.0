@@ -39,6 +39,8 @@ export async function GET(request: Request, context: { params: { id: string } })
     ? (params.get("faction") as "alliance" | "horde" | "neutral")
     : "horde";
   const variantKey = params.get("variant") || "";
+  const requestedPeriod = params.get("period") || "30d";
+  const period = ["24h", "7d", "30d", "all"].includes(requestedPeriod) ? requestedPeriod : "30d";
   const [bkey = "", suffix = ""] = variantKey.split("|");
 
   try {
@@ -63,7 +65,7 @@ export async function GET(request: Request, context: { params: { id: string } })
 
     const historyUrl = API + "/history/" + id +
       "?region=eu&house=" + encodeURIComponent(String(houseId)) +
-      "&period=30d" + (bkey ? "&bkey=" + encodeURIComponent(bkey) : "");
+      "&period=" + encodeURIComponent(period) + (bkey ? "&bkey=" + encodeURIComponent(bkey) : "");
     const historyData = await getJson<any>(historyUrl);
     const fields: string[] = Array.isArray(historyData.fields) ? historyData.fields : [];
     const points = Array.isArray(historyData.points) ? historyData.points.map((point: any) => {
@@ -114,6 +116,7 @@ export async function GET(request: Request, context: { params: { id: string } })
       houses: allHouses,
       tsm: itemData.tsm || null,
       history: points,
+      historyPeriod: period,
       credit: "Data by Umbral Market",
       creditUrl: "https://umbralmarket.com/forever",
       itemUrl: "https://umbralmarket.com/forever/item/" + id,
