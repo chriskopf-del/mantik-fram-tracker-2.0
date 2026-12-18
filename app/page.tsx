@@ -129,7 +129,7 @@ export default function Home() {
     const result = new Map<string, { score: number; discount: number; margin: number; volatility: number; reason: string }>();
     const now = Date.now();
     for (const item of data?.items || []) {
-      if (item.variantKey || item.marketPrice <= 0 || item.minPrice <= 0 || item.auctions < 1 || item.soldPerDay < 1) continue;
+      if (item.marketPrice <= 0 || item.minPrice <= 0 || item.auctions < 1 || item.soldPerDay < 1) continue;
       const samples = (priceHistory[itemHistoryKey(item)] || []).filter(point => point.at >= now - 7 * 86400000 && point.price > 0).sort((a,b) => a.at-b.at);
       // A three-day baseline is not yet available for every tracked item.
       // Use at least 4 observations spanning 24h for a provisional score.
