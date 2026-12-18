@@ -86,6 +86,7 @@ export default function Home() {
   const [itemDetail, setItemDetail] = useState<any>(null);
   const [itemDetailLoading, setItemDetailLoading] = useState(false);
   const [itemDetailError, setItemDetailError] = useState("");
+  const [detailPeriod, setDetailPeriod] = useState<"24h" | "7d" | "30d" | "all">("30d");
   const forceRefreshRef = useRef(false);
 
 
@@ -241,6 +242,7 @@ export default function Home() {
           realm: market,
           faction,
           variant: selectedItem.variantKey || "",
+          period: detailPeriod,
         });
         const response = await fetch("/api/item/" + selectedItem.id + "?" + params.toString());
         const payload = await response.json();
@@ -254,20 +256,21 @@ export default function Home() {
     };
     void loadItemDetail();
     return () => { active = false; };
-  }, [selectedItem, market, faction]);
+  }, [selectedItem, market, faction, detailPeriod]);
 
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
   const detailHistory = itemDetail?.history || [];
-  const detailPrices = detailHistory.map((point: any) => Number(point.marketPrice || point.minPrice || 0)).filter((price: number) => price > 0);
+  const detailCurrentPrice = Number(itemDetail?.selectedMarket?.price?.marketPrice || 0);
+  const detailPrices = [...detailHistory.map((point: any) => Number(point.marketPrice || point.minPrice || 0)), detailCurrentPrice].filter((price: number) => price > 0);
   const detailMin = detailPrices.length ? Math.min(...detailPrices) : 0;
   const detailMax = detailPrices.length ? Math.max(...detailPrices) : 0;
+  const detailY = (price: number) => detailMax === detailMin ? 100 : 184 - ((price - detailMin) / (detailMax - detailMin)) * 160;
   const detailLine = detailHistory.map((point: any, index: number) => {
     const price = Number(point.marketPrice || point.minPrice || 0);
     const x = detailHistory.length < 2 ? 300 : 12 + index / (detailHistory.length - 1) * 576;
-    const y = detailMax === detailMin ? 100 : 184 - ((price - detailMin) / (detailMax - detailMin)) * 160;
-    return price > 0 ? x.toFixed(1) + "," + y.toFixed(1) : null;
+    return price > 0 ? x.toFixed(1) + "," + detailY(price).toFixed(1) : null;
   }).filter(Boolean).join(" ");
 
   return (
@@ -398,14 +401,19 @@ export default function Home() {
               <article><small>ANGEBOTE</small><strong>{Number(itemDetail.selectedMarket?.price?.auctions || 0).toLocaleString("de-DE")}</strong><span>{Number(itemDetail.selectedMarket?.price?.quantity || 0).toLocaleString("de-DE")} Stück</span></article>
             </div>
             <div className="item-detail-section">
-              <div className="item-detail-section-heading"><div><h3>Preisentwicklung</h3><p>Umbral Market · tägliche Werte der letzten 30 Tage</p></div><span>{detailHistory.length} Datenpunkte</span></div>
+              <div className="item-detail-section-heading"><div><h3>Preisentwicklung</h3><p>Umbral Market · {detailPeriod === "24h" ? "letzte 24 Stunden" : detailPeriod === "7d" ? "letzte 7 Tage" : detailPeriod === "30d" ? "letzte 30 Tage" : "gesamter verfügbarer Verlauf"}</p></div><span>{detailHistory.length} Datenpunkte</span></div>
+              <div className="item-detail-periods" role="group" aria-label="Zeitraum der Preishistorie">
+                {(["24h", "7d", "30d", "all"] as const).map((period) => <button key={period} type="button" className={detailPeriod === period ? "active" : ""} onClick={() => setDetailPeriod(period)}>{period === "all" ? "Gesamt" : period}</button>)}
+              </div>
               {detailLine ? <div className="item-detail-chart">
-                <svg viewBox="0 0 600 200" role="img" aria-label="Preisentwicklung der letzten 30 Tage">
+                <svg viewBox="0 0 600 200" role="img" aria-label={"Preisentwicklung " + detailPeriod}>
                   <line x1="12" y1="24" x2="588" y2="24" /><line x1="12" y1="104" x2="588" y2="104" /><line x1="12" y1="184" x2="588" y2="184" />
                   <polyline points={detailLine} />
+                  {detailCurrentPrice > 0 && <><line className="item-detail-current-line" x1="12" y1={detailY(detailCurrentPrice)} x2="588" y2={detailY(detailCurrentPrice)} /><text className="item-detail-current-label" x="584" y={Math.max(14, detailY(detailCurrentPrice)-7)} textAnchor="end">Aktuell {gold(detailCurrentPrice)}</text></>}
                 </svg>
                 <div className="item-detail-chart-labels"><span>{gold(detailMin)}</span><span>{gold(detailMax)}</span></div>
-              </div> : <div className="item-detail-message">Für dieses Item liegen noch keine historischen Umbral-Daten vor.</div>}
+                <div className="item-detail-chart-legend"><span><i className="history-legend-line" /> Historischer Preis</span><span><i className="current-legend-line" /> Aktueller Marktwert</span></div>
+              </div> : <div className="item-detail-message">Für diesen Zeitraum liegen keine historischen Umbral-Daten vor.</div>}
             </div>
             <div className="item-detail-section">
               <div className="item-detail-section-heading"><div><h3>Auktionshausvergleich</h3><p>{itemDetail.selectedMarket?.realm || "EU"} · gleiche Item-Variante</p></div></div>
