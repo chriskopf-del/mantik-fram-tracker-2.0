@@ -41,6 +41,12 @@ const historicalPriceForItem = (history: PriceHistory, item: MarketItem, days: n
   historicalPrice(history, itemHistoryKey(item), days, now);
 const historicalChangeForItem = (history: PriceHistory, item: MarketItem, now: number) =>
   historicalChange(history, item, now);
+const historicalTrendAssessment = (history: PriceHistory, item: MarketItem, now: number) => {
+  const change = historicalChange(history, item, now);
+  if (change === null) return null;
+  // Keep large moves visible as a warning, not as an ordinary market signal.
+  return { change, suspicious: Math.abs(change) > 300 };
+};
 const historicalStatusForItem = (history: PriceHistory, item: MarketItem, days: number, now: number) =>
   historicalStatus(history, itemHistoryKey(item), days, now);
 const historicalStatus = (history: PriceHistory, key: string, days: number, now: number) => {
@@ -276,7 +282,7 @@ export default function Home() {
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         {historyError && <div className="error-banner">Historie: {historyError}</div>}
-        {!historyError && !historyLoading && historySnapshotCount > 0 && <div className="table-footer"><span>{historySnapshotCount.toLocaleString("de-DE")} historische Preispunkte aus Supabase geladen.</span></div>}
+        {!historyError && !historyLoading && historySnapshotCount > 0 && <div className="table-footer"><span>{historySnapshotCount.toLocaleString("de-DE")} historische Preispunkte für diese Auswahl geladen.</span></div>}
         <div className="view-tabs" role="group" aria-label="Ansicht">
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
           <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Handelswert-Ranking</button>
@@ -310,7 +316,7 @@ export default function Home() {
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 3, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 3, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 3, Date.now())}</span>}</td><td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 7, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 7, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 7, Date.now())}</span>}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 30, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 30, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 30, Date.now())}</span>}</td>
-                  <td className={historicalChange(priceHistory, item, Date.now()) === null || historicalChange(priceHistory, item, Date.now()) === 0 ? "muted" : (historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "trend-up" : "trend-down"}>{historicalChange(priceHistory, item, Date.now()) === null ? "—" : ((historicalChange(priceHistory, item, Date.now()) as number) > 0 ? "+" : "") + (historicalChange(priceHistory, item, Date.now()) as number).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</td>
+                  <td className={historicalTrendAssessment(priceHistory, item, Date.now()) === null ? "muted" : historicalTrendAssessment(priceHistory, item, Date.now())!.suspicious ? "muted" : historicalTrendAssessment(priceHistory, item, Date.now())!.change > 0 ? "trend-up" : "trend-down"} title={historicalTrendAssessment(priceHistory, item, Date.now())?.suspicious ? "Ungewöhnlich großer Preissprung. Vor einer Handelsentscheidung bitte Angebote und weitere Snapshots prüfen. Rohwert: " + historicalTrendAssessment(priceHistory, item, Date.now())!.change.toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%" : undefined}>{historicalTrendAssessment(priceHistory, item, Date.now()) === null ? "—" : historicalTrendAssessment(priceHistory, item, Date.now())!.suspicious ? "Prüfen" : (historicalTrendAssessment(priceHistory, item, Date.now())!.change > 0 ? "+" : "") + historicalTrendAssessment(priceHistory, item, Date.now())!.change.toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</td>
                   <td>{item.quantity.toLocaleString("de-DE")} <span className="muted">({item.auctions} AH)</span></td>
                   <td>{item.soldPerDay ? item.soldPerDay.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "—"}</td>
                 </tr>
