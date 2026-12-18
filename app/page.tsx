@@ -267,7 +267,7 @@ export default function Home() {
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
-  const detailHistory = itemDetail?.history || [];
+  const detailHistory = [...(itemDetail?.history || [])].sort((left: any, right: any) => Number(left.at || 0) - Number(right.at || 0));
   const detailCurrentPrice = Number(itemDetail?.selectedMarket?.price?.marketPrice || 0);
   const detailPrices = [...detailHistory.map((point: any) => Number(point.marketPrice || point.minPrice || 0)), detailCurrentPrice].filter((price: number) => price > 0);
   const detailMin = detailPrices.length ? Math.min(...detailPrices) : 0;
@@ -415,6 +415,12 @@ export default function Home() {
                 <svg viewBox="0 0 600 200" role="img" aria-label={"Preisentwicklung " + detailPeriod}>
                   <line x1="12" y1="24" x2="588" y2="24" /><line x1="12" y1="104" x2="588" y2="104" /><line x1="12" y1="184" x2="588" y2="184" />
                   <polyline points={detailLine} />
+                  {detailHistory.map((point: any, index: number) => {
+                    const price = Number(point.marketPrice || point.minPrice || 0);
+                    const x = detailHistory.length < 2 ? 300 : 12 + index / (detailHistory.length - 1) * 576;
+                    if (price <= 0) return null;
+                    return <circle key={String(point.at) + "-" + index} cx={x} cy={detailY(price)} r="3.2" className="item-detail-history-point"><title>{new Date(point.at).toLocaleString("de-DE")} · Markt {gold(price)} · Minimum {gold(Number(point.minPrice || 0))} · Median {gold(Number(point.medianPrice || 0))} · Menge {Number(point.quantity || 0)}</title></circle>;
+                  })}
                   {detailCurrentPrice > 0 && <><line className="item-detail-current-line" x1="12" y1={detailY(detailCurrentPrice)} x2="588" y2={detailY(detailCurrentPrice)} /><text className="item-detail-current-label" x="584" y={Math.max(14, detailY(detailCurrentPrice)-7)} textAnchor="end">Aktuell {gold(detailCurrentPrice)}</text></>}
                 </svg>
                 <div className="item-detail-chart-labels"><span>{gold(detailMin)}</span><span>{gold(detailMax)}</span></div>
