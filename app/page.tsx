@@ -82,6 +82,10 @@ export default function Home() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historySnapshotCount, setHistorySnapshotCount] = useState(0);
+  const [selectedItem, setSelectedItem] = useState<MarketItem | null>(null);
+  const [itemDetail, setItemDetail] = useState<any>(null);
+  const [itemDetailLoading, setItemDetailLoading] = useState(false);
+  const [itemDetailError, setItemDetailError] = useState("");
   const forceRefreshRef = useRef(false);
 
 
@@ -221,9 +225,50 @@ export default function Home() {
     void loadHistory();
     return () => { active = false; };
   }, [data, market, faction, visibleHistoryIds]);
+  useEffect(() => {
+    let active = true;
+    const loadItemDetail = async () => {
+      if (!selectedItem || !market || !faction) {
+        setItemDetail(null);
+        setItemDetailError("");
+        return;
+      }
+      setItemDetailLoading(true);
+      setItemDetailError("");
+      setItemDetail(null);
+      try {
+        const params = new URLSearchParams({
+          realm: market,
+          faction,
+          variant: selectedItem.variantKey || "",
+        });
+        const response = await fetch("/api/item/" + selectedItem.id + "?" + params.toString());
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || payload.error || "Item-Details konnten nicht geladen werden.");
+        if (active) setItemDetail(payload);
+      } catch (error) {
+        if (active) setItemDetailError(error instanceof Error ? error.message : "Unbekannter Fehler");
+      } finally {
+        if (active) setItemDetailLoading(false);
+      }
+    };
+    void loadItemDetail();
+    return () => { active = false; };
+  }, [selectedItem, market, faction]);
+
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
+  const detailHistory = itemDetail?.history || [];
+  const detailPrices = detailHistory.map((point: any) => Number(point.marketPrice || point.minPrice || 0)).filter((price: number) => price > 0);
+  const detailMin = detailPrices.length ? Math.min(...detailPrices) : 0;
+  const detailMax = detailPrices.length ? Math.max(...detailPrices) : 0;
+  const detailLine = detailHistory.map((point: any, index: number) => {
+    const price = Number(point.marketPrice || point.minPrice || 0);
+    const x = detailHistory.length < 2 ? 300 : 12 + index / (detailHistory.length - 1) * 576;
+    const y = detailMax === detailMin ? 100 : 184 - ((price - detailMin) / (detailMax - detailMin)) * 160;
+    return price > 0 ? x.toFixed(1) + "," + y.toFixed(1) : null;
+  }).filter(Boolean).join(" ");
 
   return (
     <main className="app-shell">
@@ -310,7 +355,7 @@ export default function Home() {
             <tbody>
               {visibleItems.map((item, visibleIndex) => (
                 <tr key={item.id + "|" + (item.variantKey || "")}>
-                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{tablePage * pageSize + visibleIndex + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><a className="item-link" href={item.url} target="_blank" rel="noreferrer"><strong>{item.name}</strong></a>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
+                  <td><div className="item-cell">{view === "ranking" && <span className="rank-number">#{tablePage * pageSize + visibleIndex + 1}</span>}<img className="item-icon-image" src={item.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + item.icon + ".jpg" : ""} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /><div><button type="button" className="item-link item-detail-trigger" onClick={() => setSelectedItem(item)}><strong>{item.name}</strong></button>{view === "ranking" && <span className={/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "item-kind-badge recipe-kind" : "item-kind-badge farm-kind"}>{/^(rezept|recipe)\\s*:/i.test(item.name.trim()) ? "Rezept" : "Farm-Item"}</span>}<small>Item-ID {item.id}</small></div></div></td>
                   <>{view === "ranking" && <td className="ranking-value">{gold(item.marketPrice * item.soldPerDay)}<small> geschätzter Handelswert/Tag</small></td>}<td className="potential-cell">{potentialByKey.has(itemHistoryKey(item)) ? <><strong className={potentialByKey.get(itemHistoryKey(item))!.score>=75?"potential-high":potentialByKey.get(itemHistoryKey(item))!.score>=50?"potential-mid":"potential-low"}>{potentialByKey.get(itemHistoryKey(item))!.score}/100</strong><small>{potentialByKey.get(itemHistoryKey(item))!.reason}</small></> : <span title="Noch nicht genügend Preispunkte für eine belastbare Bewertung">Historie fehlt</span>}</td><td className="price-cell">{gold(item.minPrice)}</td></>
                   <td>{gold(item.marketPrice)}</td>
                   <td className="historical-price-cell">{historicalPriceForItem(priceHistory, item, 1, Date.now()) !== null ? gold(historicalPriceForItem(priceHistory, item, 1, Date.now()) as number) : historyLoading ? "…" : <span className="history-status" title="Für diesen Zeitraum liegt noch kein passender Preispunkt vor.">{historicalStatusForItem(priceHistory, item, 1, Date.now())}</span>}</td>
@@ -335,6 +380,51 @@ export default function Home() {
         </div>
         <div className="table-footer"><span>{displayedItems.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
       </section>}
+
+      {selectedItem && <div className="item-detail-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedItem(null); }}>
+        <section className="item-detail-modal" role="dialog" aria-modal="true" aria-labelledby="item-detail-title">
+          <div className="item-detail-header">
+            <div className="item-detail-title">
+              <img src={selectedItem.icon ? "https://wow.zamimg.com/images/wow/icons/large/" + selectedItem.icon + ".jpg" : ""} alt="" />
+              <div><span className="section-kicker">ITEM INTELLIGENCE · ITEM-ID {selectedItem.id}</span><h2 id="item-detail-title">{selectedItem.name}</h2><a href={"https://umbralmarket.com/forever/item/" + selectedItem.id} target="_blank" rel="noreferrer">Umbral Market öffnen ↗</a></div>
+            </div>
+            <button type="button" className="item-detail-close" aria-label="Schließen" onClick={() => setSelectedItem(null)}>×</button>
+          </div>
+          {itemDetailLoading ? <div className="item-detail-message">Marktdaten und Preisverlauf werden geladen…</div> : itemDetailError ? <div className="error-banner">{itemDetailError}</div> : itemDetail && <>
+            <div className="item-detail-metrics">
+              <article><small>NIEDRIGSTER PREIS</small><strong>{gold(itemDetail.selectedMarket?.price?.minPrice || 0)}</strong></article>
+              <article><small>MARKTWERT</small><strong>{gold(itemDetail.selectedMarket?.price?.marketPrice || 0)}</strong></article>
+              <article><small>MEDIAN</small><strong>{gold(itemDetail.selectedMarket?.price?.medianPrice || 0)}</strong></article>
+              <article><small>ANGEBOTE</small><strong>{Number(itemDetail.selectedMarket?.price?.auctions || 0).toLocaleString("de-DE")}</strong><span>{Number(itemDetail.selectedMarket?.price?.quantity || 0).toLocaleString("de-DE")} Stück</span></article>
+            </div>
+            <div className="item-detail-section">
+              <div className="item-detail-section-heading"><div><h3>Preisentwicklung</h3><p>Umbral Market · tägliche Werte der letzten 30 Tage</p></div><span>{detailHistory.length} Datenpunkte</span></div>
+              {detailLine ? <div className="item-detail-chart">
+                <svg viewBox="0 0 600 200" role="img" aria-label="Preisentwicklung der letzten 30 Tage">
+                  <line x1="12" y1="24" x2="588" y2="24" /><line x1="12" y1="104" x2="588" y2="104" /><line x1="12" y1="184" x2="588" y2="184" />
+                  <polyline points={detailLine} />
+                </svg>
+                <div className="item-detail-chart-labels"><span>{gold(detailMin)}</span><span>{gold(detailMax)}</span></div>
+              </div> : <div className="item-detail-message">Für dieses Item liegen noch keine historischen Umbral-Daten vor.</div>}
+            </div>
+            <div className="item-detail-section">
+              <div className="item-detail-section-heading"><div><h3>Auktionshausvergleich</h3><p>{itemDetail.selectedMarket?.realm || "EU"} · gleiche Item-Variante</p></div></div>
+              <div className="item-detail-houses">
+                {(itemDetail.houses || []).map((house: any, index: number) => <div key={house.faction + "-" + index}>
+                  <span>{house.faction === "alliance" ? "Allianz" : house.faction === "horde" ? "Horde" : house.faction === "neutral" ? "Blackwater" : house.faction}</span>
+                  <strong>{gold(house.marketPrice)}</strong><small>{Number(house.auctions || 0)} Auktionen · {Number(house.quantity || 0)} Stück</small>
+                </div>)}
+                {!itemDetail.houses?.length && <div className="item-detail-message">Keine passenden Hausdaten für diese Variante gefunden.</div>}
+              </div>
+            </div>
+            <div className="item-detail-sales">
+              <div><small>VERKÄUFE / TAG</small><strong>{Number(itemDetail.tsm?.sold_per_day || 0).toLocaleString("de-DE", { maximumFractionDigits: 1 })}</strong></div>
+              <div><small>VERKAUFSRATE</small><strong>{itemDetail.tsm?.sale_rate == null ? "—" : (Number(itemDetail.tsm.sale_rate) * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "%"}</strong></div>
+              <div><small>DATENQUELLE</small><strong><a href={itemDetail.creditUrl} target="_blank" rel="noreferrer">{itemDetail.credit || "Umbral Market"} ↗</a></strong></div>
+            </div>
+          </>}
+        </section>
+      </div>}
 
       <footer><span>MANTIK’S LIVE TRACKER</span><span>Community-Projekt für WoW Forever</span><a href="https://umbralmarket.com/forever" target="_blank" rel="noreferrer">Data by Umbral Market</a></footer>
     </main>
