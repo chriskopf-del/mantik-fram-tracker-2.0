@@ -16,7 +16,7 @@ type HouseSet = {
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-    next: { revalidate: 300 },
+    next: { revalidate: 3600 },
   });
   if (!response.ok) throw new Error("Umbral Market returned HTTP " + response.status);
   return response.json() as Promise<T>;
