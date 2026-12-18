@@ -12,7 +12,7 @@ const BATCH_SIZE = 500;
 
 type HouseSet = { set: string; label: string; ruleset: string };
 type ApiItems = { fields: string[]; rows: unknown[][]; ts?: number };
-type SnapshotRow = { realm: string; faction: string; item_id: number; market_price: number; captured_at: string };
+type SnapshotRow = { realm: string; faction: string; item_id: number; variant_key: string; market_price: number; captured_at: string };
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
@@ -40,15 +40,14 @@ async function collectHouse(realm: typeof realms[number], faction: typeof factio
 
   const rows: SnapshotRow[] = [];
   for (const row of data.rows) {
-    // The historic table currently stores item_id only, so record only the base item.
-    // Suffix/bonus variants must not be mixed into the same history series.
+    // Keep base items and suffix/bonus variants in separate history series.
     const bkey = indexes.bkey === undefined ? "" : String(row[indexes.bkey] || "");
     const suffix = indexes.sfx === undefined ? "" : String(row[indexes.sfx] || "");
-    if (bkey || suffix) continue;
+    const variantKey = bkey || suffix ? bkey + "|" + suffix : "";
     const itemId = Number(row[indexes.id]);
     const marketPrice = Number(row[indexes.mkt] || 0);
     if (!Number.isInteger(itemId) || itemId <= 0 || !Number.isFinite(marketPrice) || marketPrice <= 0) continue;
-    rows.push({ realm, faction, item_id: itemId, market_price: marketPrice, captured_at: capturedAt });
+    rows.push({ realm, faction, item_id: itemId, variant_key: variantKey, market_price: marketPrice, captured_at: capturedAt });
   }
   return { rows, sourceTimestamp: Number(data.ts || 0), house: house.label };
 }
@@ -74,7 +73,7 @@ async function runSnapshot(request: Request) {
         const collected = await collectHouse(realm, faction, capturedAt);
         for (let start = 0; start < collected.rows.length; start += BATCH_SIZE) {
           const batch = collected.rows.slice(start, start + BATCH_SIZE);
-          const query = new URLSearchParams({ on_conflict: "realm,faction,item_id,captured_at" });
+          const query = new URLSearchParams({ on_conflict: "realm,faction,item_id,variant_key,captured_at" });
           const response = await fetch(supabaseUrl + "/rest/v1/price_snapshots?" + query.toString(), {
             method: "POST",
             headers: {
