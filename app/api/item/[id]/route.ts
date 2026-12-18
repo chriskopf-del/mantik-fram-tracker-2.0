@@ -81,7 +81,7 @@ export async function GET(request: Request, context: { params: { id: string } })
       marketPrice: numberValue(point.mkt),
       medianPrice: numberValue(point.med),
       quantity: numberValue(point.qty),
-    })).filter((point: any) => point.at > 0) : [];
+    })).filter((point: any) => point.at > 0).sort((left: any, right: any) => left.at - right.at) : [];
 
     const allHouses = prices
       .filter((price: any) => String(price.set) === String(marketSet.set) &&
