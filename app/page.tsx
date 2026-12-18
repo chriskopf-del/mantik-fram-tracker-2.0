@@ -15,9 +15,15 @@ type PriceSnapshot = { at: number; price: number };
 type PriceHistory = Record<string, PriceSnapshot[]>;
 const itemHistoryKey = (item: MarketItem) => String(item.id) + "|" + (item.variantKey || "");
 
-const gold = (copper: number) => copper > 0
-  ? (Math.floor(copper / 100) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " G"
-  : "—";
+const gold = (copper: number) => {
+  if (copper <= 0) return "—";
+  const amount = Math.floor(copper / 100) / 100;
+  const wholeGold = Number.isInteger(amount);
+  return amount.toLocaleString("de-DE", {
+    minimumFractionDigits: wholeGold ? 0 : 2,
+    maximumFractionDigits: 2,
+  }) + " G";
+};
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) < 500;
 const historicalPrice = (history: PriceHistory, key: string, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
