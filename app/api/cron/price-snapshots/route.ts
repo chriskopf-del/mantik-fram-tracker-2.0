@@ -18,6 +18,7 @@ type Snapshot = {
   realm: string;
   faction: string;
   item_id: number;
+  variant_key: string;
   market_price: number;
   captured_at: string;
 };
@@ -37,7 +38,7 @@ async function saveBatch(
   rows: Snapshot[],
 ): Promise<void> {
   const query = new URLSearchParams({
-    on_conflict: "realm,faction,item_id,captured_at",
+    on_conflict: "realm,faction,item_id,variant_key,captured_at",
   });
   const response = await fetch(
     `${supabaseUrl}/rest/v1/price_snapshots?${query.toString()}`,
@@ -91,21 +92,29 @@ export async function GET(request: Request) {
           API + "/items?region=eu&set=" + encodeURIComponent(house.set) +
           "&faction=" + faction + "&loc=de",
         );
-        const idIndex = data.fields.indexOf("id");
-        const marketIndex = data.fields.indexOf("mkt");
-        if (idIndex < 0 || marketIndex < 0) {
+        const indexes: Record<string, number> = {};
+        data.fields.forEach((field, index) => { indexes[field] = index; });
+        if (indexes.id === undefined || indexes.mkt === undefined) {
           throw new Error("Umbral-Antwort enthält nicht die benötigten Felder id und mkt.");
         }
 
         const rows: Snapshot[] = [];
         for (const row of data.rows) {
-          const itemId = Number(row[idIndex]);
-          const marketPrice = Number(row[marketIndex] || 0);
+          const itemId = Number(row[indexes.id]);
+          const marketPrice = Number(row[indexes.mkt] || 0);
           if (!Number.isInteger(itemId) || itemId <= 0 || !Number.isFinite(marketPrice) || marketPrice <= 0) continue;
+
+          // Match /api/market: base items and suffix/bonus variants must have
+          // separate history series, even when they share the same item ID.
+          const bkey = indexes.bkey === undefined ? "" : String(row[indexes.bkey] || "");
+          const suffix = indexes.sfx === undefined ? "" : String(row[indexes.sfx] || "");
+          const variantKey = bkey || suffix ? bkey + "|" + suffix : "";
+
           rows.push({
             realm: realm.key,
             faction,
             item_id: itemId,
+            variant_key: variantKey,
             market_price: marketPrice,
             captured_at: capturedAtIso,
           });
@@ -125,6 +134,7 @@ export async function GET(request: Request) {
       rows_saved: totalRows,
       markets: results,
       source: "Umbral Market",
+      variant_aware: true,
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
