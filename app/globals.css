@@ -505,3 +505,41 @@ footer span:first-child,footer a { color:#9fc4ff; }
 .potential-mid { color:#e2c17c; }
 .potential-low { color:#dc8d84; }
 @media (max-width:800px) { .potential-filter { width:100%; } }
+
+
+/* Item intelligence detail modal */
+.item-detail-trigger{display:inline-flex;max-width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.item-detail-trigger:hover strong{color:#a9ceff;text-decoration:underline}
+.item-detail-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:22px;background:rgba(3,7,13,.78);backdrop-filter:blur(7px)}
+.item-detail-modal{width:min(920px,100%);max-height:min(90vh,900px);overflow:auto;padding:22px;border:1px solid #405875;border-radius:13px;background:#0c1623;color:var(--text);box-shadow:0 24px 80px #000b}
+.item-detail-header{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;padding-bottom:17px;border-bottom:1px solid var(--line)}
+.item-detail-title{display:flex;align-items:center;gap:13px;min-width:0}
+.item-detail-title>img{width:58px;height:58px;flex:0 0 58px;object-fit:cover;border:1px solid #52647a;border-radius:9px;background:#101d2b}
+.item-detail-title h2{margin:5px 0;color:#e8f1fd;font-size:20px;line-height:1.25}
+.item-detail-title a,.item-detail-sales a{color:#9fc4ff;text-decoration:none;font-size:10px}
+.item-detail-title a:hover,.item-detail-sales a:hover{text-decoration:underline}
+.item-detail-close{width:34px;height:34px;flex:0 0 34px;border:1px solid var(--line);border-radius:7px;background:#142236;color:#e3edf9;font-size:22px;line-height:1;cursor:pointer}
+.item-detail-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.item-detail-metrics article,.item-detail-sales>div{display:flex;flex-direction:column;gap:7px;min-width:0;padding:13px;border:1px solid rgba(144,170,204,.16);border-radius:8px;background:#101d2b}
+.item-detail-metrics small,.item-detail-sales small{color:#91a3ba;font:9px 'DM Mono',monospace;letter-spacing:.08em}
+.item-detail-metrics strong{color:#e6f0ff;font-size:18px;overflow-wrap:anywhere}
+.item-detail-metrics span{color:var(--muted);font-size:10px}
+.item-detail-section{margin-top:17px;padding:15px;border:1px solid rgba(144,170,204,.16);border-radius:9px;background:#0a1420}
+.item-detail-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.item-detail-section-heading h3{margin:0;color:#e5eefb;font-size:14px}
+.item-detail-section-heading p{margin:5px 0 0;color:var(--muted);font-size:10px}
+.item-detail-section-heading>span{color:#9fb0c5;font-size:10px;white-space:nowrap}
+.item-detail-chart{position:relative;padding:7px 0 22px}
+.item-detail-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.item-detail-chart svg line{stroke:#26384d;stroke-width:1;stroke-dasharray:4 5}
+.item-detail-chart svg polyline{fill:none;stroke:#e5bd69;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.item-detail-chart-labels{display:flex;justify-content:space-between;color:#91a3ba;font:10px 'DM Mono',monospace}
+.item-detail-houses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.item-detail-houses>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px;border:1px solid rgba(144,170,204,.14);border-radius:7px;background:#101d2b}
+.item-detail-houses span{color:#aabbd0;font-size:10px}
+.item-detail-houses strong{color:#e8f1fd;font-size:16px}
+.item-detail-houses small{color:var(--muted);font-size:9px}
+.item-detail-sales{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+.item-detail-sales strong{color:#e5eefb;font-size:13px;overflow-wrap:anywhere}
+.item-detail-message{padding:22px 10px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:650px){.item-detail-backdrop{padding:8px;align-items:end}.item-detail-modal{max-height:94vh;padding:14px;border-radius:12px 12px 6px 6px}.item-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.item-detail-houses{grid-template-columns:1fr}.item-detail-sales{grid-template-columns:1fr}.item-detail-title>img{width:46px;height:46px;flex-basis:46px}.item-detail-title h2{font-size:16px}.item-detail-section{padding:11px}}
