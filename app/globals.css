@@ -555,3 +555,6 @@ footer span:first-child,footer a { color:#9fc4ff; }
 .item-detail-chart-legend i{display:inline-block;width:17px;height:2px;background:#e5bd69}
 .item-detail-chart-legend i.current-legend-line{height:0;border-top:2px dashed #8fb7eb;background:transparent}
 @media(max-width:500px){.item-detail-periods{display:grid;grid-template-columns:repeat(4,1fr)}.item-detail-periods button{padding:7px 4px}.item-detail-chart-legend{gap:10px;flex-wrap:wrap}}
+
+.item-detail-chart svg .item-detail-history-point{fill:#e5bd69;stroke:#0c1623;stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:crosshair}
+.item-detail-chart svg .item-detail-history-point:hover{fill:#fff0bf;r:5}
