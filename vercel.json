@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/cron/price-snapshots",
+      "path": "/api/cron/price-history",
       "schedule": "0 2 * * *"
     }
   ]
