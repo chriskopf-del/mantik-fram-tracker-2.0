@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Star, Bell, Plus, Trash2, TrendingUp, TrendingDown, Pickaxe, Database, ChartLine, ChevronDown, MapPin, Search } from "lucide-react";
 import { farmSpots, farmAreas } from "../data/farmspots";
-import FarmRouteMap from "./FarmRouteMap";
-import FarmLoopPanel from "./FarmLoopPanel";
-import recipeData from "../data/recipes.json";
+const FarmRouteMap = dynamic(() => import("./FarmRouteMap"), { loading: () => <div className="tool-empty">Farmkarte wird geladen…</div> });
+const FarmLoopPanel = dynamic(() => import("./FarmLoopPanel"), { loading: () => <div className="tool-empty">Farm-Loop wird geladen…</div> });
 
 type Recipe = { recipeId:number; recipeName:string; outputId:number; outputName:string; materials:{id:number;name:string;quantity:number}[]; source:string };
-const recipes = recipeData as Recipe[];
 
 type Item = { id:number; name:string; nameEn?:string; icon:string; minPrice:number; marketPrice:number; change24h:number; soldPerDay:number; quantity:number; auctions?:number; url:string };
 type Props = { items:Item[]; realm:string; faction:string; priceHistory:Record<number,Snapshot[]> };
@@ -90,12 +89,22 @@ export default function MarketInsights({items,realm,faction,priceHistory}:Props)
   const [dropQty,setDropQty]=useState("1");
   const [dropPrice,setDropPrice]=useState("");
   const [dropSource,setDropSource]=useState("");
+  const [recipes,setRecipes]=useState<Recipe[]>([]);
   const [craftOutputId,setCraftOutputId]=useState("");
   const [craftBatch,setCraftBatch]=useState("1");
   const [craftOutputPrice,setCraftOutputPrice]=useState("");
   const [auctionFeePercent,setAuctionFeePercent]=useState("5");
   const [craftMaterials,setCraftMaterials]=useState<{id:string;name:string;quantity:string}[]>([{id:"",name:"",quantity:"1"}]);
   const [craftHydratedKey,setCraftHydratedKey]=useState<string|null>(null);
+
+  useEffect(()=>{
+    if(tab!=="assistant"&&tab!=="crafting") return;
+    let active=true;
+    import("../data/recipes.json").then(module=>{
+      if(active) setRecipes(module.default as Recipe[]);
+    }).catch(error=>console.error("Mantik Tracker: Rezeptdaten konnten nicht geladen werden.",error));
+    return ()=>{active=false;};
+  },[tab]);
 
   useEffect(()=>{
     let active=true;
