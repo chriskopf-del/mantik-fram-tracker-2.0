@@ -93,6 +93,7 @@ export default function Home() {
   const [itemDetailLoading, setItemDetailLoading] = useState(false);
   const [itemDetailError, setItemDetailError] = useState("");
   const [detailPeriod, setDetailPeriod] = useState<"24h" | "7d" | "30d" | "all">("30d");
+  const [detailSelectedIndex, setDetailSelectedIndex] = useState<number | null>(null);
   const forceRefreshRef = useRef(false);
 
 
@@ -268,16 +269,31 @@ export default function Home() {
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
   const detailHistory = itemDetail?.history || [];
+  const detailChartPoints = detailHistory.map((point: any) => ({
+    at: Number(point.at || 0),
+    price: Number(point.marketPrice || point.minPrice || 0),
+    minPrice: Number(point.minPrice || 0),
+    medianPrice: Number(point.medianPrice || 0),
+    quantity: Number(point.quantity || 0),
+  })).filter((point: any) => point.price > 0 && point.at > 0);
   const detailCurrentPrice = Number(itemDetail?.selectedMarket?.price?.marketPrice || 0);
-  const detailPrices = [...detailHistory.map((point: any) => Number(point.marketPrice || point.minPrice || 0)), detailCurrentPrice].filter((price: number) => price > 0);
+  const detailPrices = [...detailChartPoints.map((point: any) => point.price), detailCurrentPrice].filter((price: number) => price > 0);
   const detailMin = detailPrices.length ? Math.min(...detailPrices) : 0;
   const detailMax = detailPrices.length ? Math.max(...detailPrices) : 0;
   const detailY = (price: number) => detailMax === detailMin ? 100 : 184 - ((price - detailMin) / (detailMax - detailMin)) * 160;
-  const detailLine = detailHistory.map((point: any, index: number) => {
-    const price = Number(point.marketPrice || point.minPrice || 0);
-    const x = detailHistory.length < 2 ? 300 : 12 + index / (detailHistory.length - 1) * 576;
-    return price > 0 ? x.toFixed(1) + "," + detailY(price).toFixed(1) : null;
-  }).filter(Boolean).join(" ");
+  const detailX = (index: number) => detailChartPoints.length < 2 ? 300 : 12 + index / (detailChartPoints.length - 1) * 576;
+  const detailLine = detailChartPoints.map((point: any, index: number) => detailX(index).toFixed(1) + "," + detailY(point.price).toFixed(1)).join(" ");
+  const activeDetailPoint = detailSelectedIndex === null ? null : detailChartPoints[detailSelectedIndex] || null;
+  const previousDetailPoint = detailSelectedIndex !== null && detailSelectedIndex > 0 ? detailChartPoints[detailSelectedIndex - 1] : null;
+  const detailPointChange = activeDetailPoint && previousDetailPoint && previousDetailPoint.price > 0
+    ? ((activeDetailPoint.price - previousDetailPoint.price) / previousDetailPoint.price) * 100 : null;
+  const selectDetailPoint = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!detailChartPoints.length) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const relativeX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const index = Math.round(relativeX * (detailChartPoints.length - 1));
+    setDetailSelectedIndex(index);
+  };
 
   return (
     <main className="app-shell">
@@ -412,11 +428,23 @@ export default function Home() {
                 {(["24h", "7d", "30d", "all"] as const).map((period) => <button key={period} type="button" className={detailPeriod === period ? "active" : ""} onClick={() => setDetailPeriod(period)}>{period === "all" ? "Gesamt" : period}</button>)}
               </div>
               {detailLine ? <div className="item-detail-chart">
-                <svg viewBox="0 0 600 200" role="img" aria-label={"Preisentwicklung " + detailPeriod}>
+                <svg viewBox="0 0 600 200" role="img" aria-label={"Interaktive Preisentwicklung " + detailPeriod}
+                  onPointerMove={selectDetailPoint} onPointerDown={selectDetailPoint}
+                  onPointerLeave={(event) => { if (event.pointerType === "mouse") setDetailSelectedIndex(null); }}
+                  style={{ touchAction: "pan-y", cursor: "crosshair" }}>
                   <line x1="12" y1="24" x2="588" y2="24" /><line x1="12" y1="104" x2="588" y2="104" /><line x1="12" y1="184" x2="588" y2="184" />
                   <polyline points={detailLine} />
                   {detailCurrentPrice > 0 && <><line className="item-detail-current-line" x1="12" y1={detailY(detailCurrentPrice)} x2="588" y2={detailY(detailCurrentPrice)} /><text className="item-detail-current-label" x="584" y={Math.max(14, detailY(detailCurrentPrice)-7)} textAnchor="end">Aktuell {gold(detailCurrentPrice)}</text></>}
+                  {activeDetailPoint && <><line className="item-detail-hover-line" x1={detailX(detailSelectedIndex!)} y1="12" x2={detailX(detailSelectedIndex!)} y2="188" /><circle className="item-detail-hover-dot" cx={detailX(detailSelectedIndex!)} cy={detailY(activeDetailPoint.price)} r="5" /></>}
+                  <rect x="12" y="12" width="576" height="176" fill="transparent" />
                 </svg>
+                {activeDetailPoint && <div className="item-detail-hover-card" aria-live="polite">
+                  <div><small>{new Date(activeDetailPoint.at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}</small><strong>{gold(activeDetailPoint.price)}</strong></div>
+                  <div><small>ÄNDERUNG ZUM VORHERIGEN PUNKT</small><strong className={detailPointChange === null ? "" : detailPointChange >= 0 ? "trend-up" : "trend-down"}>{detailPointChange === null ? "Kein Vergleichswert" : (detailPointChange > 0 ? "+" : "") + detailPointChange.toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " %"}</strong></div>
+                  {previousDetailPoint && <div><small>VORHERIGER PREIS</small><strong>{gold(previousDetailPoint.price)}</strong></div>}
+                  {activeDetailPoint.quantity > 0 && <div><small>ANGEBOTENE STÜCK</small><strong>{activeDetailPoint.quantity.toLocaleString("de-DE")}</strong></div>}
+                </div>}
+                <div className="item-detail-chart-hint">Punkt auf der Linie antippen oder mit der Maus darüberfahren, um den Preisverlauf zu erkunden.</div>
                 <div className="item-detail-chart-labels"><span>{gold(detailMin)}</span><span>{gold(detailMax)}</span></div>
                 <div className="item-detail-chart-legend"><span><i className="history-legend-line" /> Historischer Preis</span><span><i className="current-legend-line" /> Aktueller Marktwert</span></div>
               </div> : <div className="item-detail-message">Für diesen Zeitraum liegen keine historischen Umbral-Daten vor.</div>}
