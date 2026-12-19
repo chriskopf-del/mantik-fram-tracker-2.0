@@ -25,9 +25,15 @@ const gold = (copper: number) => {
   }) + " G";
 };
 const hasReliableTrend = (item: MarketItem) => item.marketPrice >= 1000 && item.minPrice > 0 && item.quantity > 0 && Number.isFinite(item.change24h) && Math.abs(item.change24h) < 500;
+// Daily snapshots run at a fixed time (02:00 UTC), not at the moment
+// a visitor opens the dashboard. Allow a full day of drift for daily
+// observations so valid snapshots are not mislabeled as missing.
+const historicalTolerance = (days: number) =>
+  (days === 30 ? 36 : 24) * 60 * 60 * 1000;
+
 const historicalPrice = (history: PriceHistory, key: string, days: number, now: number) => {
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 8 : days === 3 ? 12 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  const tolerance = historicalTolerance(days);
   const candidates = (history[key] || [])
     .filter(point => point.price > 0 && Number.isFinite(point.price) && Math.abs(point.at - target) <= tolerance)
     .sort((a, b) => Math.abs(a.at - target) - Math.abs(b.at - target))
@@ -59,7 +65,7 @@ const historicalStatus = (history: PriceHistory, key: string, days: number, now:
   const points = history[key] || [];
   if (!points.length) return "Noch keine Daten";
   const target = now - days * 24 * 60 * 60 * 1000;
-  const tolerance = (days === 1 ? 8 : days === 7 ? 18 : 36) * 60 * 60 * 1000;
+  const tolerance = historicalTolerance(days);
   if (points.some(point => Math.abs(point.at - target) <= tolerance)) return "";
   const oldest = Math.min(...points.map(point => point.at));
   if (oldest > target + tolerance) return "Historie wird gesammelt";
