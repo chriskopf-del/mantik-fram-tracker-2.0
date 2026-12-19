@@ -265,6 +265,8 @@ export default function Home() {
     return () => { active = false; };
   }, [selectedItem, market, faction, detailPeriod]);
 
+  useEffect(() => { setDetailSelectedIndex(null); }, [selectedItem, detailPeriod]);
+
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
