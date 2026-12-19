@@ -555,3 +555,14 @@ footer span:first-child,footer a { color:#9fc4ff; }
 .item-detail-chart-legend i{display:inline-block;width:17px;height:2px;background:#e5bd69}
 .item-detail-chart-legend i.current-legend-line{height:0;border-top:2px dashed #8fb7eb;background:transparent}
 @media(max-width:500px){.item-detail-periods{display:grid;grid-template-columns:repeat(4,1fr)}.item-detail-periods button{padding:7px 4px}.item-detail-chart-legend{gap:10px;flex-wrap:wrap}}
+
+
+/* Interactive item price chart selection */
+.item-detail-chart svg .item-detail-hover-line{stroke:#9fcaff;stroke-width:1.4;stroke-dasharray:3 4;opacity:.9}
+.item-detail-chart svg .item-detail-hover-dot{fill:#e5bd69;stroke:#f5e6bf;stroke-width:2;vector-effect:non-scaling-stroke}
+.item-detail-hover-card{display:flex;flex-wrap:wrap;gap:12px 22px;margin:10px 0 8px;padding:12px 14px;border:1px solid #354a63;border-radius:8px;background:#101d2b}
+.item-detail-hover-card>div{display:flex;flex-direction:column;gap:5px;min-width:110px}
+.item-detail-hover-card small{color:#91a3ba;font:9px 'DM Mono',monospace;letter-spacing:.06em}
+.item-detail-hover-card strong{color:#e6f0ff;font-size:13px}
+.item-detail-chart-hint{margin:8px 0 12px;color:#7f91a8;font-size:9px;text-align:center}
+@media(max-width:500px){.item-detail-hover-card{gap:10px 14px;padding:10px}.item-detail-hover-card>div{min-width:calc(50% - 8px)}}
