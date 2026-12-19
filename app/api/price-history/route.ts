@@ -13,7 +13,11 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const realm = params.get("realm") || "";
   const faction = params.get("faction") || "";
-  const queryFactions = faction === "all" ? ["alliance", "horde", "neutral"] : [faction];
+  // Include legacy aggregate snapshots as a fallback. Older cron runs stored
+  // faction="all", while newer runs store each faction separately.
+  const queryFactions = faction === "all"
+    ? ["alliance", "horde", "neutral", "all"]
+    : [faction, "all"];
   const ids = (params.get("ids") || "")
     .split(",")
     .map(value => Number(value))
@@ -76,21 +80,27 @@ export async function GET(request: Request) {
     }
 
     const valid = snapshots.filter(snapshot => Number.isFinite(new Date(snapshot.captured_at).getTime()) && Number(snapshot.market_price) > 0);
-    // Reconstruct "all" from the three faction snapshots at each exact capture time.
-    const combined = new Map<string, Snapshot>();
+    // Keep at most one observation per item/variant and four-hour window.
+    // For a selected faction, its own snapshot wins; legacy "all" data is
+    // used only when no snapshot for that faction exists in the same window.
+    // In the combined view, faction snapshots win over legacy aggregate data.
+    const buckets = new Map<string, { snapshot: Snapshot; priority: number }>();
     for (const snapshot of valid) {
-      const key = String(snapshot.item_id) + "|" + (snapshot.variant_key || "") + "|" + snapshot.captured_at;
-      const previous = combined.get(key);
-      if (!previous || Number(snapshot.market_price) < Number(previous.market_price)) combined.set(key, snapshot);
-    }
-    // Keep at most one observation per item and four-hour window. The UI
-    // needs 24h/3d/7d/30d reference points, not every hourly duplicate.
-    const buckets = new Map<string, Snapshot>();
-    for (const snapshot of Array.from(combined.values())) {
       const bucket = Math.floor(new Date(snapshot.captured_at).getTime() / (4 * 60 * 60 * 1000));
-      buckets.set(String(snapshot.item_id) + "|" + (snapshot.variant_key || "") + "|" + bucket, snapshot);
+      const key = String(snapshot.item_id) + "|" + (snapshot.variant_key || "") + "|" + bucket;
+      const isLegacyAll = snapshot.faction === "all";
+      const priority = isLegacyAll ? 1 : 2;
+      const previous = buckets.get(key);
+      if (
+        !previous ||
+        priority > previous.priority ||
+        (priority === previous.priority && new Date(snapshot.captured_at).getTime() > new Date(previous.snapshot.captured_at).getTime())
+      ) {
+        buckets.set(key, { snapshot, priority });
+      }
     }
-    const sampled = Array.from(buckets.values()).sort((x, y) => x.item_id - y.item_id || (x.variant_key || "").localeCompare(y.variant_key || "") || x.captured_at.localeCompare(y.captured_at));
+    const sampled = Array.from(buckets.values()).map(entry => entry.snapshot)
+      .sort((x, y) => x.item_id - y.item_id || (x.variant_key || "").localeCompare(y.variant_key || "") || x.captured_at.localeCompare(y.captured_at));
 
     return NextResponse.json({
       realm,
