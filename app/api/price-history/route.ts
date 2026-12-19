@@ -7,7 +7,7 @@ export const maxDuration = 60;
 const factions = ["all", "alliance", "horde", "neutral"];
 const realms = ["pve", "pvp"];
 
-type Snapshot = { item_id: number; variant_key: string; market_price: number; captured_at: string };
+type Snapshot = { item_id: number; variant_key: string; faction: string; market_price: number; captured_at: string };
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
   }
 
   const baseFilters = (queryFaction: string) => new URLSearchParams({
-    select: "item_id,variant_key,market_price,captured_at",
+    select: "item_id,variant_key,faction,market_price,captured_at",
     realm: "eq." + realm,
     faction: "eq." + queryFaction,
     item_id: "in.(" + ids.join(",") + ")",
