@@ -566,3 +566,17 @@ footer span:first-child,footer a { color:#9fc4ff; }
 .item-detail-hover-card strong{color:#e6f0ff;font-size:13px}
 .item-detail-chart-hint{margin:8px 0 12px;color:#7f91a8;font-size:9px;text-align:center}
 @media(max-width:500px){.item-detail-hover-card{gap:10px 14px;padding:10px}.item-detail-hover-card>div{min-width:calc(50% - 8px)}}
+
+
+/* Everloot farm ranking */
+.farm-ranking-panel .table-wrap{margin-top:8px}
+.farm-ranking-panel .ranking-value{color:#b8d7ff;font-weight:700;white-space:nowrap}
+.farm-ranking-panel .ranking-value small{display:block;margin-top:4px;color:#8296ad;font-size:9px;font-weight:400;white-space:normal}
+.farm-drop-line{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid rgba(144,170,204,.09)}
+.farm-drop-line:last-child{border-bottom:0}
+.farm-drop-line span{color:#cbd9e9}
+.farm-drop-line small{color:#8fa4bd;white-space:nowrap}
+.farm-ranking-note{padding:14px 18px;color:#8296ad;font-size:10px;line-height:1.6;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.farm-ranking-note a{color:#9fc4ff;text-decoration:none}
+.farm-ranking-note a:hover{text-decoration:underline}
+@media(max-width:800px){.farm-drop-line{align-items:flex-start;flex-direction:column;gap:2px}}
