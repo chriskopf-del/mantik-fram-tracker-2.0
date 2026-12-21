@@ -190,7 +190,11 @@ export default function Home() {
   }, [data, priceHistory]);
   const displayedItems = onlyPotential ? items.filter(item=>(potentialByKey.get(itemHistoryKey(item))?.score || 0) >= 50) : items;
   const farmRows = useMemo(() => {
-    const marketById = new Map((data?.items || []).map(item => [item.id, item]));
+    const marketById = new Map<number, MarketItem>();
+    for (const item of data?.items || []) {
+      const previous = marketById.get(item.id);
+      if (!previous || (!item.variantKey && previous.variantKey)) marketById.set(item.id, item);
+    }
     const grouped = new Map<string, FarmRow>();
     for (const rate of farmData?.rates || []) {
       const item = marketById.get(rate.itemId);
@@ -337,6 +341,7 @@ export default function Home() {
     let active = true;
     if (view !== "farms" || !market || !faction) return () => { active = false; };
     const loadFarmData = async () => {
+      setFarmData(null);
       setFarmLoading(true);
       setFarmError("");
       try {
