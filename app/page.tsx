@@ -11,6 +11,9 @@ type MarketItem = {
   quantity: number; auctions: number; change24h: number; soldPerDay: number; url: string;
 };
 type MarketResponse = { realm: string; ts: number; items: MarketItem[]; error?: string };
+type FarmRate = { sourceNpcId?: number; sourceObjectId?: number; itemId: number; kills: number; drops: number; rate: number; reporters: number; public: boolean; tier?: string; sourceName?: string; sourceNameTier?: string };
+type FarmResponse = { rates: FarmRate[]; dataAsOf: string | null; totalRates: number; attribution?: { credit?: string; licence?: string; licenceUrl?: string }; error?: string };
+type FarmRow = { key: string; name: string; sourceType: "NPC" | "Objekt"; lootWindows: number; reporters: number; tier: string; expectedValue: number; items: { id: number; name: string; rate: number; drops: number; price: number }[] };
 type PriceSnapshot = { at: number; price: number };
 type PriceHistory = Record<string, PriceSnapshot[]>;
 const itemHistoryKey = (item: MarketItem) => String(item.id) + "|" + (item.variantKey || "");
@@ -82,7 +85,7 @@ export default function Home() {
   const [tablePage, setTablePage] = useState(0);
   const pageSize = 100;
   const [sort, setSort] = useState("market");
-  const [view, setView] = useState<"market" | "ranking">("market");
+  const [view, setView] = useState<"market" | "ranking" | "farms">("market");
   const [itemType, setItemType] = useState<"all" | "items" | "recipes">("all");
   const [onlyPotential, setOnlyPotential] = useState(false);
   const [data, setData] = useState<MarketResponse | null>(null);
@@ -95,6 +98,9 @@ export default function Home() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historySnapshotCount, setHistorySnapshotCount] = useState(0);
+  const [farmData, setFarmData] = useState<FarmResponse | null>(null);
+  const [farmLoading, setFarmLoading] = useState(false);
+  const [farmError, setFarmError] = useState("");
   const [selectedItem, setSelectedItem] = useState<MarketItem | null>(null);
   const [itemDetail, setItemDetail] = useState<any>(null);
   const [itemDetailLoading, setItemDetailLoading] = useState(false);
@@ -183,6 +189,40 @@ export default function Home() {
     return result;
   }, [data, priceHistory]);
   const displayedItems = onlyPotential ? items.filter(item=>(potentialByKey.get(itemHistoryKey(item))?.score || 0) >= 50) : items;
+  const farmRows = useMemo(() => {
+    const marketById = new Map((data?.items || []).map(item => [item.id, item]));
+    const grouped = new Map<string, FarmRow>();
+    for (const rate of farmData?.rates || []) {
+      const item = marketById.get(rate.itemId);
+      if (!item || item.marketPrice <= 0) continue;
+      const isNpc = Number(rate.sourceNpcId) > 0;
+      const sourceId = isNpc ? Number(rate.sourceNpcId) : Number(rate.sourceObjectId);
+      const key = (isNpc ? "npc:" : "object:") + sourceId;
+      let farm = grouped.get(key);
+      if (!farm) {
+        farm = {
+          key,
+          name: rate.sourceName || (isNpc ? "NPC #" : "Objekt #") + sourceId,
+          sourceType: isNpc ? "NPC" : "Objekt",
+          lootWindows: Number(rate.kills) || 0,
+          reporters: Number(rate.reporters) || 0,
+          tier: rate.tier || "reported",
+          expectedValue: 0,
+          items: [],
+        };
+        grouped.set(key, farm);
+      }
+      farm.lootWindows = Math.max(farm.lootWindows, Number(rate.kills) || 0);
+      farm.reporters = Math.max(farm.reporters, Number(rate.reporters) || 0);
+      if (rate.tier === "confirmed" || (rate.tier === "verified" && farm.tier === "reported")) farm.tier = rate.tier;
+      const expected = Math.max(0, Number(rate.rate) || 0) * item.marketPrice;
+      farm.expectedValue += expected;
+      farm.items.push({ id: item.id, name: item.name, rate: Number(rate.rate) || 0, drops: Number(rate.drops) || 0, price: item.marketPrice });
+    }
+    return Array.from(grouped.values())
+      .map(farm => ({ ...farm, items: farm.items.sort((a,b) => b.rate * b.price - a.rate * a.price) }))
+      .sort((a,b) => b.expectedValue - a.expectedValue);
+  }, [farmData, data]);
 
   const pageCount = Math.max(1, Math.ceil(displayedItems.length / pageSize));
   const visibleItems = displayedItems.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
@@ -293,6 +333,27 @@ export default function Home() {
 
   useEffect(() => { setDetailSelectedIndex(null); }, [selectedItem, detailPeriod]);
 
+  useEffect(() => {
+    let active = true;
+    if (view !== "farms" || !market || !faction) return () => { active = false; };
+    const loadFarmData = async () => {
+      setFarmLoading(true);
+      setFarmError("");
+      try {
+        const response = await fetch("/api/farm-ranking");
+        const payload = await response.json() as FarmResponse;
+        if (!response.ok) throw new Error(payload.error || "Farmdaten konnten nicht geladen werden.");
+        if (active) setFarmData(payload);
+      } catch (error) {
+        if (active) setFarmError(error instanceof Error ? error.message : "Unbekannter Fehler");
+      } finally {
+        if (active) setFarmLoading(false);
+      }
+    };
+    void loadFarmData();
+    return () => { active = false; };
+  }, [view, market, faction]);
+
   useEffect(() => { setTablePage(0); }, [query, sort, view, itemType, market, faction]);
   const best = items[0];
   const listingCount = (data?.items || []).reduce((sum, item) => sum + item.auctions, 0);
@@ -376,7 +437,7 @@ export default function Home() {
 
       {market && faction && <section className="content-card">
         <div className="content-heading">
-          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag. Das echte Mob-Farm-Ranking findest du unten unter „Goldpotenzial“." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise aus der gemeinsamen Preisdatenbank."}</p></div>
+          <div><div className="section-kicker">{view === "ranking" ? "HANDELSWERT-RANKING" : view === "farms" ? "FARM-RANKING · EVERLOOT" : "MARKTÜBERSICHT"}</div><h2>{view === "ranking" ? "Welche Items werden stark gehandelt?" : view === "farms" ? "Welche Quellen liefern wertvolle Drops?" : "Items & Marktpotenzial"}</h2><p>{view === "ranking" ? "Sortiert nach geschätztem täglichem Handelswert: Marktwert × Verkäufe pro Tag." : view === "farms" ? "Beobachtete Drop-Raten aus Everloot, bewertet mit den aktuellen AH-Marktwerten deiner Auswahl." : "Echte Auktionshausdaten aus WoW Forever. Preise in Gold. Historische Preise aus der gemeinsamen Preisdatenbank."}</p></div>
           <button className="refresh-button" onClick={() => { forceRefreshRef.current = true; setReload((value) => value + 1); }} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""} /> {loading ? "Lädt…" : "Preise aktualisieren"}</button>
         </div>
         {historyError && <div className="error-banner">Historie: {historyError}</div>}
@@ -384,7 +445,9 @@ export default function Home() {
         <div className="view-tabs" role="group" aria-label="Ansicht">
           <button type="button" className={view === "market" ? "active" : ""} onClick={() => setView("market")}>Marktübersicht</button>
           <button type="button" className={view === "ranking" ? "active" : ""} onClick={() => setView("ranking")}>Handelswert-Ranking</button>
+          <button type="button" className={view === "farms" ? "active" : ""} onClick={() => setView("farms")}>Farm-Ranking</button>
         </div>
+        {view !== "farms" && <>
         <div className="view-tabs item-type-tabs" role="group" aria-label="Item-Typ">
           <button type="button" className={itemType === "all" ? "active" : ""} onClick={() => setItemType("all")}>Alle Items</button>
           <button type="button" className={itemType === "items" ? "active" : ""} onClick={() => setItemType("items")}>Normale Items</button>
@@ -432,6 +495,29 @@ export default function Home() {
           </div>
         </div>
         <div className="table-footer"><span>{displayedItems.length.toLocaleString("de-DE")} Items angezeigt · {data?.realm || market.toUpperCase()}</span><span className="demo-note">{view === "ranking" ? "HANDELSWERT / TAG · KEIN FARM-GEWINN" : "ECHTE MARKTDATEN"}</span></div>
+        </>}
+        {view === "farms" && <div className="farm-ranking-panel">
+          <div className="table-footer"><span>{farmData?.totalRates?.toLocaleString("de-DE") || 0} veröffentlichte Drop-Raten · {farmRows.length} Quellen mit Preisen</span><span className="demo-note">KEINE GOLD / STUNDE SCHÄTZUNG</span></div>
+          {farmError && <div className="error-banner">{farmError}</div>}
+          {farmLoading && <div className="empty-state"><LoaderCircle className="spin" size={18} /> Everloot-Dropdaten werden geladen…</div>}
+          {!farmLoading && !farmError && <div className="table-wrap">
+            <table>
+              <thead><tr><th>RANG / FARM-QUELLE</th><th>TYP</th><th>LOOT-FENSTER</th><th>REPORTER</th><th>ERWARTETER MARKTWERT / FENSTER</th><th>WERTVOLLE DROPS</th></tr></thead>
+              <tbody>
+                {farmRows.map((farm, index) => <tr key={farm.key}>
+                  <td><div className="item-cell"><span className="rank-number">#{index + 1}</span><div><strong>{farm.name}</strong><small>{farm.key.toUpperCase()} · {farm.tier}</small></div></div></td>
+                  <td>{farm.sourceType}</td>
+                  <td>{farm.lootWindows.toLocaleString("de-DE")}</td>
+                  <td>{farm.reporters.toLocaleString("de-DE")}</td>
+                  <td className="ranking-value">{gold(farm.expectedValue)}<small> statistischer Erwartungswert je Loot-Fenster</small></td>
+                  <td>{farm.items.slice(0, 4).map(item => <div key={item.id} className="farm-drop-line"><span>{item.name}</span><small>{(item.rate * 100).toLocaleString("de-DE", { maximumFractionDigits: 2 })}% · {gold(item.price)}</small></div>)}</td>
+                </tr>)}
+                {!farmRows.length && <tr><td colSpan={6} className="empty-state">Noch keine passenden Drop-Raten mit aktuellem Marktpreis gefunden.</td></tr>}
+              </tbody>
+            </table>
+          </div>}
+          <div className="farm-ranking-note">Die Drop-Raten beruhen auf beobachteten Loot-Fenstern, nicht auf bestätigten Kills. Der angezeigte Wert ist die Summe aus Drop-Rate × aktuellem Marktwert und kein Gold-pro-Stunde-Wert. Daten: <a href="https://everloot.app" target="_blank" rel="noreferrer">Everloot</a> · {farmData?.attribution?.credit || "Data from Everloot (https://everloot.app), CC BY-SA 4.0."}</div>
+        </div>}
       </section>}
 
       {selectedItem && <div className="item-detail-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedItem(null); }}>
