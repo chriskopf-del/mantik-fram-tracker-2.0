@@ -23,8 +23,8 @@ type MarketResult = Combination & { items: MarketItem[] };
 
 const factions = ["all", "alliance", "horde", "neutral"] as const;
 const realms = ["pve", "pvp"] as const;
-const BATCH_SIZE = 1000;
-const WRITE_CONCURRENCY = 4;
+const BATCH_SIZE = 500;
+const WRITE_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
 
 function errorMessage(error: unknown): string {
@@ -59,7 +59,7 @@ async function fetchWithRetry(
     }
 
     if (attempt < MAX_ATTEMPTS) {
-      await new Promise(resolve => setTimeout(resolve, 400 * attempt));
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
     }
   }
   throw lastError instanceof Error ? lastError : new Error(`${label}: Anfrage fehlgeschlagen.`);
